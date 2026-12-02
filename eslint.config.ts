@@ -105,8 +105,14 @@ const coreRestrictedImports = (): unknown[] => {
 }
 
 export default defineConfig([
-    eslint.configs.recommended,
-    ...tseslint.configs.recommended,
+    // The JavaScript and TypeScript presets are for code files only. The
+    // obsidianmd preset reads manifest.json, package.json and LICENSE with
+    // other languages (JSON, plain text), and a core rule such as
+    // no-irregular-whitespace throws on a source that is not JavaScript.
+    {
+        files: ['**/*.{ts,cts,mts,tsx,js,cjs,mjs,jsx}'],
+        extends: [eslint.configs.recommended, ...tseslint.configs.recommended]
+    },
     ...obsidianmd.configs['recommended'],
     eslintConfigPrettier,
     {
@@ -194,6 +200,17 @@ export default defineConfig([
             // The preset ships these two off; nothing here gets switched off.
             'no-new-func': 'error',
             'obsidianmd/prefer-active-doc': 'error',
+            // 0.6.x switched these two off for TypeScript files in favour of
+            // replacements, which stay on: no-implied-eval ->
+            // @typescript-eslint/no-implied-eval (the same reports, plus the
+            // strings known only by type), @typescript-eslint/no-misused-promises
+            // -> obsidianmd/no-misused-promises (the same rule, without the
+            // reports on the chaining `then` of Setting). The originals stay
+            // on too, so the floor never records an `off`. If the upstream
+            // rule ever reports a Setting chain here, that is the moment to
+            // let it go, in a reviewed baseline change.
+            'no-implied-eval': 'error',
+            '@typescript-eslint/no-misused-promises': 'error',
             // Sentence case is a community-review requirement, so the rule is an
             // ERROR here rather than off. The catalog reviewer runs its OWN
             // ruleset against the source archive, so switching it off locally
