@@ -77,7 +77,7 @@ function createMockApp(
         }),
         getFolderByPath: mock((path: string) => {
             if (folderSet.has(path) || createdFolders.includes(path)) {
-                return { path, name: path.split('/').pop() } as MockTFolder
+                return { path, name: path.split('/').pop() }
             }
             return null
         }),

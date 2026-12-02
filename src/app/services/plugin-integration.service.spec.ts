@@ -64,7 +64,7 @@ function createMockApp(
     const enabledPluginsSet = new Set(enabledPlugins)
 
     const mockWorkspace: MockWorkspace = {
-        on: mock(() => ({ id: 'mock-event-ref' }) as MockEventRef),
+        on: mock((): MockEventRef => ({ id: 'mock-event-ref' })),
         offref: mock(() => {})
     }
 
