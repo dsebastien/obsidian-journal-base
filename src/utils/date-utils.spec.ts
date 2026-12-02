@@ -13,6 +13,32 @@ import {
 
 describe('date-utils', () => {
     describe('convertMomentToDateFns', () => {
+        // These patterns were written with a lookbehind, which iOS before 16.4
+        // cannot parse. The cases pin what they did.
+        test('converts a standalone dd to the 2-letter day name, but not after D', () => {
+            expect(convertMomentToDateFns('dd')).toBe('EEEEEE')
+            expect(convertMomentToDateFns('YYYY-MM-DD dd')).toBe('yyyy-MM-dd EEEEEE')
+            expect(convertMomentToDateFns('Ddd')).toBe('Ddd')
+        })
+
+        test('converts a single-letter token in a format with no literal text', () => {
+            expect(convertMomentToDateFns('W')).toBe('I')
+            expect(convertMomentToDateFns('D')).toBe('d')
+            expect(convertMomentToDateFns('h:mm A')).toBe('h:mm a')
+            expect(convertMomentToDateFns('Z')).toBe('xxx')
+            expect(convertMomentToDateFns('X')).toBe('t')
+            expect(convertMomentToDateFns('x')).toBe('T')
+            expect(convertMomentToDateFns('e')).toBe('c')
+            expect(convertMomentToDateFns('E')).toBe('i')
+        })
+
+        test('leaves a single-letter token as it is when the format has literal text', () => {
+            expect(convertMomentToDateFns('GGGG-[W]W')).toBe("RRRR-'W'W")
+            expect(convertMomentToDateFns('[Day] D')).toBe("'Day' D")
+            // Longer tokens are still converted
+            expect(convertMomentToDateFns('YYYY-[W]WW')).toBe("yyyy-'W'II")
+        })
+
         // Basic token conversions
         test('converts YYYY to yyyy', () => {
             expect(convertMomentToDateFns('YYYY')).toBe('yyyy')
