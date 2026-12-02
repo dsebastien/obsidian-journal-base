@@ -47,6 +47,25 @@ updates:
           - dependency-name: '@commitlint/*'
             update-types:
                 - version-update:semver-major
+          # ESLint majors are held: `eslint` and `@eslint/js` must move
+          # together, and typescript-eslint and eslint-plugin-obsidianmd must
+          # support the new major first. A bump of one of the two alone passes
+          # the install and lints with mismatched rule sets. Upgrade by hand.
+          - dependency-name: 'eslint'
+            update-types:
+                - version-update:semver-major
+          - dependency-name: '@eslint/js'
+            update-types:
+                - version-update:semver-major
+          # Held with conventional-changelog-cli: preset 10 needs
+          # conventional-changelog 8 or newer, and with cli 5 the changelog
+          # step of the release exits with "Missing helper". The CI does not
+          # run that step, so the pull request is green and the release breaks.
+          # Upgrade both by hand, then check `bunx conventional-changelog -p
+          # conventionalcommits -r 2`.
+          - dependency-name: 'conventional-changelog-conventionalcommits'
+            update-types:
+                - version-update:semver-major
 
     # Keeps the action pins in .github/workflows current. Nothing else watches
     # these: they are outside every package manifest in the repo.
