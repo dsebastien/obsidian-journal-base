@@ -171,6 +171,9 @@ export class PeriodicReviewView extends BasesView implements LifeTrackerPluginFi
         // Full rebuild needed
         // Save current selection state before rebuilding
         const savedSnapshot = this.context.saveSnapshot()
+        // The selection context has no day (a day has no child column): the
+        // selected day is read from the Daily column before it is destroyed.
+        const savedDay = this.columns.get('daily')?.selectedDate ?? null
         const hadSelection = !this.isFirstLoad
 
         this.cleanupColumns()
@@ -209,7 +212,7 @@ export class PeriodicReviewView extends BasesView implements LifeTrackerPluginFi
 
         if (hadSelection) {
             // Restore previous selection after data update
-            this.restoreSelection(savedSnapshot)
+            this.restoreSelection(savedSnapshot, savedDay)
         } else {
             // First load - auto-select most recent
             this.autoSelectMostRecent()
@@ -857,8 +860,10 @@ export class PeriodicReviewView extends BasesView implements LifeTrackerPluginFi
     /**
      * Restore selection from a saved snapshot after data update.
      * This ensures user selections are preserved when new data is received.
+     *
+     * @param savedDay - The day that was selected in the Daily column, if any
      */
-    private restoreSelection(snapshot: SelectionContextSnapshot): void {
+    private restoreSelection(snapshot: SelectionContextSnapshot, savedDay: Date | null): void {
         // Restore the context state
         this.context.restoreSnapshot(snapshot)
 
@@ -870,7 +875,8 @@ export class PeriodicReviewView extends BasesView implements LifeTrackerPluginFi
             const config = this.plugin.settings[periodType]
 
             // Reconstruct the selected date from the snapshot
-            const selectedDate = this.getDateFromSnapshot(periodType, snapshot)
+            const selectedDate =
+                periodType === 'daily' ? savedDay : this.getDateFromSnapshot(periodType, snapshot)
             if (!selectedDate) continue
 
             // Find the entry for this date
@@ -914,7 +920,7 @@ export class PeriodicReviewView extends BasesView implements LifeTrackerPluginFi
                 return weekDate
             }
             case 'daily':
-                // Daily doesn't have a separate selection in context
+                // The context has no day: restoreSelection() gets it from the column
                 return null
         }
     }

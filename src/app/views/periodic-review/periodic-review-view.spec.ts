@@ -282,11 +282,41 @@ describe('Periodic Review view: work on open and in folded columns', () => {
         expect(column('monthly').noteCard).toBeNull()
         expect(column('quarterly').noteCard).toBeNull()
         expect(column('monthly').selectedDate).toEqual(new Date(2026, 11, 1))
-        // Only the open Weekly column reads its note (the snapshot has no day)
-        expect(handle.pendingReadCount()).toBe(1)
+        // Only the open columns read their note: Weekly and Daily
+        expect(handle.pendingReadCount()).toBe(2)
 
         column('monthly').column.toggleFold()
         expect(column('monthly').noteCard?.getFile().path).toBe('m/2026-12.md')
+    })
+
+    test('a full rebuild keeps the selected day', async () => {
+        openView([])
+        await finishReads()
+        // Row 5 of Daily: Tuesday, December 1 (not the day of today)
+        clickRow('daily', 5)
+        await finishReads()
+        expect(column('daily').noteCard?.getFile().path).toBe('d/2026-12-01.md')
+
+        // The view options hide the Yearly column: the structure changes
+        hiddenKeys.add('showYearly')
+        view.onDataUpdated()
+
+        expect(column('daily').selectedDate).toEqual(new Date(2026, 11, 1))
+        expect(column('daily').virtualSelector.getSelection()).toEqual(new Date(2026, 11, 1))
+        expect(column('daily').noteCard?.getFile().path).toBe('d/2026-12-01.md')
+    })
+
+    test('a full rebuild selects no day in a Daily column that was not there before', async () => {
+        hiddenKeys.add('showDaily')
+        openView([])
+        await finishReads()
+
+        hiddenKeys.delete('showDaily')
+        view.onDataUpdated()
+
+        expect(column('daily').selectedDate).toBeNull()
+        expect(column('daily').noteCard).toBeNull()
+        expect(column('daily').virtualSelector.getItemCount()).toBe(7)
     })
 
     test('unload leaves no editor behind, in open and in folded columns', async () => {

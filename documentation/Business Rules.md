@@ -54,7 +54,7 @@ During external content updates (Base refresh, external file modification):
 When data updates:
 
 - Current selection context is saved before rebuild
-- Selection is restored after rebuild
+- Selection is restored after rebuild, the selected day included (the context has no day: it is read from the Daily column before the rebuild)
 - Existence flags are updated based on new data
 
 ---
