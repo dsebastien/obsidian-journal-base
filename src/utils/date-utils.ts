@@ -306,6 +306,15 @@ export function formatDate(date: Date, formatStr: string): string {
  * Reference: https://github.com/date-fns/date-fns/issues/2991
  */
 export function convertMomentToDateFns(momentFormat: string): string {
+    // A single-letter token (W, w, D, A, Z, X, x, e, E) is converted only in a
+    // format that has no literal text: with a quote anywhere in the format,
+    // every such token is left as it is. This is what the former pattern did
+    // (a lookbehind and a lookahead that refused any quote before or after the
+    // token), written without a lookbehind: iOS before 16.4 cannot parse one,
+    // and the plugin would not load there.
+    const replaceLoneToken = (text: string, token: RegExp, replacement: string): string =>
+        text.includes("'") ? text : text.replace(token, replacement)
+
     // First, escape literal text in brackets [text] → 'text'
     // Must be done first before other replacements
     let result = momentFormat.replace(/\[([^\]]+)\]/g, "'$1'")
@@ -320,8 +329,9 @@ export function convertMomentToDateFns(momentFormat: string): string {
     // identical output when formatting. See issue #42.
     result = result.replace(/dddd/g, 'EEEE') // Full day name (e.g., "Monday")
     result = result.replace(/ddd/g, 'EEE') // Short day name (e.g., "Mon")
-    // Only replace standalone dd (day of week), not after D
-    result = result.replace(/(?<!D)dd(?!d)/g, 'EEEEEE') // Min day name (2-letter, e.g., "Mo")
+    // Only replace standalone dd (day of week), not after D. No lookbehind:
+    // iOS before 16.4 cannot parse one, and the plugin would not load there.
+    result = result.replace(/(^|[^D])dd(?!d)/g, '$1EEEEEE') // Min day name (2-letter, e.g., "Mo")
 
     // Year tokens (must process longer tokens first)
     result = result.replace(/YYYY/g, 'yyyy') // 4-digit year
@@ -339,14 +349,14 @@ export function convertMomentToDateFns(momentFormat: string): string {
     // ISO week number (WW, W in moment = II, I in date-fns)
     result = result.replace(/WW/g, 'II') // ISO week, 2-digit
     result = result.replace(/Wo/g, 'Io') // ISO week with ordinal
-    result = result.replace(/(?<!'[^']*)\bW\b(?![^']*')/g, 'I') // ISO week, single digit (not in quotes)
+    result = replaceLoneToken(result, /\bW\b/g, 'I') // ISO week, single digit (not in quotes)
 
     // Local week number (ww, w in moment)
     // When used with ISO week year (RRRR), use ISO week (II)
     if (result.includes('RRRR') || result.includes('RR')) {
         result = result.replace(/ww/g, 'II') // ISO week, 2-digit
         result = result.replace(/wo/g, 'Io') // ISO week with ordinal
-        result = result.replace(/(?<!'[^']*)\bw\b(?![^']*')/g, 'I') // ISO week, single digit
+        result = replaceLoneToken(result, /\bw\b/g, 'I') // ISO week, single digit
     }
     // If no ISO week year context, ww stays as ww (local week in date-fns)
 
@@ -358,7 +368,7 @@ export function convertMomentToDateFns(momentFormat: string): string {
     result = result.replace(/DDD/g, '##DOY##') // Day of year → placeholder
     result = result.replace(/DD/g, 'dd') // Day of month, 2-digit
     result = result.replace(/Do/g, 'do') // Day of month with ordinal
-    result = result.replace(/(?<!'[^']*)\bD\b(?![^']*')/g, 'd') // Day of month (not in quotes)
+    result = replaceLoneToken(result, /\bD\b/g, 'd') // Day of month (not in quotes)
 
     // Replace placeholders with date-fns tokens
     result = result.replace(/##DOY3##/g, 'DDD') // Day of year, 3-digit padded
@@ -382,19 +392,19 @@ export function convertMomentToDateFns(momentFormat: string): string {
     // Fractional seconds (S, SS, SSS are the same in both)
 
     // AM/PM tokens
-    result = result.replace(/(?<!'[^']*)\bA\b(?![^']*')/g, 'a') // AM/PM uppercase → a in date-fns
+    result = replaceLoneToken(result, /\bA\b/g, 'a') // AM/PM uppercase → a in date-fns
 
     // Timezone tokens
     result = result.replace(/ZZ/g, 'xx') // +0000 format
-    result = result.replace(/(?<!'[^']*)\bZ\b(?![^']*')/g, 'xxx') // +00:00 format
+    result = replaceLoneToken(result, /\bZ\b/g, 'xxx') // +00:00 format
 
     // Unix timestamps
-    result = result.replace(/(?<!'[^']*)\bX\b(?![^']*')/g, 't') // Unix seconds
-    result = result.replace(/(?<!'[^']*)\bx\b(?![^']*')/g, 'T') // Unix milliseconds
+    result = replaceLoneToken(result, /\bX\b/g, 't') // Unix seconds
+    result = replaceLoneToken(result, /\bx\b/g, 'T') // Unix milliseconds
 
     // Day of week (numeric)
-    result = result.replace(/(?<!'[^']*)\be\b(?![^']*')/g, 'c') // Day of week (0-6) locale
-    result = result.replace(/(?<!'[^']*)\bE\b(?![^']*')/g, 'i') // ISO day of week (1-7)
+    result = replaceLoneToken(result, /\be\b/g, 'c') // Day of week (0-6) locale
+    result = replaceLoneToken(result, /\bE\b/g, 'i') // ISO day of week (1-7)
 
     return result
 }

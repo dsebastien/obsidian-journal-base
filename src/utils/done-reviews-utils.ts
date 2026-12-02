@@ -50,7 +50,7 @@ export function findPeriodicNoteFile(
 ): TFile | null {
     const path = getPeriodicNotePath(date, periodType, settings)
     const file = app.vault.getAbstractFileByPath(path)
-    return file instanceof app.vault.adapter.constructor ? null : (file as TFile | null)
+    return file instanceof TFile ? file : null
 }
 
 /**
