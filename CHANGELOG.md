@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.2.2](https://github.com/dsebastien/obsidian-journal-bases/compare/2.2.1...2.2.2) (2026-12-02)
+
+This release keeps your selected day in the Periodic Review view, and removes a code feature that older iOS versions do not support.
+
+### Fixed
+
+- The Periodic Review view now keeps the selected day when it rebuilds itself. That happens when you show or hide a column in the view options, or when you turn a period type on or off in the plugin settings. Before, the Daily column came back with no day selected and an empty note area, so you had to click the day again.
+
+### Mobile
+
+- The date format code no longer uses a regular expression feature (lookbehind) that iOS versions before 16.4 do not support. Date formats work exactly as before.
+
+### Maintenance
+
+- The libraries inside the plugin (date handling, settings validation) are updated, and the code passes the newest official Obsidian plugin lint rules.
+
+No setting changed, and there is nothing to do after the update.
+
 ## [2.2.1](https://github.com/dsebastien/obsidian-journal-bases/compare/2.2.0...2.2.1) (2026-12-02)
 
 This release makes the Periodic Review view open faster, mostly when some of its columns are folded.
@@ -364,6 +382,7 @@ uses the declarative settings API introduced in Obsidian 1.13.
 ### Bug Fixes
 
 * **all:** if periodic-notes is not available on startup, the existing settings are kept ([634960a](https://github.com/dsebastien/obsidian-journal-bases/commit/634960aecdc5baa51c5d8a0d460bf7cc5c9ed4c7))
+
 
 
 
