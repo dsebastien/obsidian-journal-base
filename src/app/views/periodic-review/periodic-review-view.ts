@@ -4,7 +4,7 @@ import type JournalBasesPlugin from '../../../main'
 import type { PeriodType, PeriodicNoteConfig, LifeTrackerPluginFileProvider } from '../../types'
 import { FoldableColumn, CreateNoteButton, NoteCard } from '../../components'
 import { NoteCreationService } from '../../services/note-creation.service'
-import { extractDateFromNote, getEnabledPeriodTypes } from '../../../utils/periodic-note-utils'
+import { getEnabledPeriodTypes } from '../../../utils/periodic-note-utils'
 import {
     getStartOfPeriod,
     formatFilenameWithSuffix,
@@ -18,7 +18,6 @@ import {
     getColumnFoldedConfigKey
 } from './periodic-review.constants'
 import { SelectionContext, type SelectionContextSnapshot } from './selection-context'
-import { generatePeriodsForContext } from './period-generator'
 import { filterEntriesByContext } from './entry-filter'
 import { PeriodCache } from './period-cache'
 import { VirtualPeriodSelector, type VirtualPeriodItem } from './virtual-period-selector'
@@ -27,10 +26,17 @@ interface ColumnState {
     periodType: PeriodType
     column: FoldableColumn
     selectedDate: Date | null
+    /** The note of the selected period, or null when it has no note (or no selection). */
+    selectedEntry: BasesEntry | null
     entries: BasesEntry[]
     noteCard: NoteCard | null
     virtualSelector: VirtualPeriodSelector | null
-    needsRefresh: boolean
+    /**
+     * A folded column does no work: its period list and its content are not
+     * built. These flags record what the column owes when the user opens it.
+     */
+    selectorStale: boolean
+    contentStale: boolean
 }
 
 export class PeriodicReviewView extends BasesView implements LifeTrackerPluginFileProvider {
@@ -82,9 +88,6 @@ export class PeriodicReviewView extends BasesView implements LifeTrackerPluginFi
         this.unsubscribeFromDoneReviews = this.plugin.onDoneReviewsChange(() => {
             this.refreshDoneStates()
         })
-
-        // Setup scroll listener for lazy column refresh
-        this.setupViewportObserver()
     }
 
     /**
@@ -110,66 +113,17 @@ export class PeriodicReviewView extends BasesView implements LifeTrackerPluginFi
     }
 
     /**
-     * Setup scroll listener to refresh columns that need updating when they come into view.
-     */
-    private setupViewportObserver(): void {
-        this.registerDomEvent(this.columnsEl, 'scroll', () => {
-            this.checkDeferredRefreshes()
-        })
-    }
-
-    /**
-     * Check if any columns marked for refresh are now in viewport.
-     */
-    private checkDeferredRefreshes(): void {
-        for (const state of this.columns.values()) {
-            if (state.needsRefresh && this.isColumnInViewport(state)) {
-                this.refreshColumn(state)
-            }
-        }
-    }
-
-    /**
-     * Check if a column is visible in the viewport.
-     */
-    private isColumnInViewport(state: ColumnState): boolean {
-        const el = state.column.getElement()
-        const rect = el.getBoundingClientRect()
-        const containerRect = this.containerEl.getBoundingClientRect()
-
-        return rect.left < containerRect.right && rect.right > containerRect.left
-    }
-
-    /**
-     * Refresh a column that was marked for deferred update.
-     */
-    private refreshColumn(state: ColumnState): void {
-        const config = this.plugin.settings[state.periodType]
-        this.updateVirtualSelector(state, config)
-        state.needsRefresh = false
-    }
-
-    /**
      * Compatibility with the Life Tracker plugin.
      * Get files from this view for commands.
      * Only returns daily notes (Life Tracker only works with daily notes).
-     * If the daily NoteCard is being edited, that file is returned.
-     * Otherwise returns the currently selected daily note if any.
+     * Returns the currently selected daily note, if any.
      */
     getFiles(): TFile[] {
-        // Only return the daily column's file
+        // Only the daily column's file. A folded column has no card: the
+        // selected note is then read from the column state.
         const dailyState = this.columns.get('daily')
-        if (!dailyState?.noteCard) {
-            return []
-        }
-
-        // Check if the daily NoteCard is currently focused (actively being edited)
-        if (dailyState.noteCard.hasActiveEditor()) {
-            return [dailyState.noteCard.getFile()]
-        }
-
-        // Return the daily note
-        return [dailyState.noteCard.getFile()]
+        const file = dailyState?.noteCard?.getFile() ?? dailyState?.selectedEntry?.file
+        return file ? [file] : []
     }
 
     /**
@@ -308,15 +262,25 @@ export class PeriodicReviewView extends BasesView implements LifeTrackerPluginFi
             // Update the virtual selector with new items
             this.updateVirtualSelector(state, config)
 
-            // If there's a selected period, refresh the NoteCard
-            // The refreshContent method preserves cursor position and scroll state
-            if (state.selectedDate && state.noteCard) {
-                // Also refresh done state from the actual file frontmatter
-                const noteIsDone = this.plugin.isDoneFile(state.noteCard.getFile())
-                state.noteCard.setDoneState(noteIsDone)
-                void state.noteCard.refreshContent()
+            // A card in a folded column is refreshed when the column is opened
+            // (see onColumnUnfolded): no read of a note that nobody can see.
+            if (!state.column.isFolded()) {
+                this.refreshNoteCard(state)
             }
         }
+    }
+
+    /**
+     * Bring the card of a column up to date with the vault.
+     * The refreshContent method preserves cursor position and scroll state.
+     */
+    private refreshNoteCard(state: ColumnState): void {
+        if (!state.selectedDate || !state.noteCard) return
+
+        // Also refresh done state from the actual file frontmatter
+        const noteIsDone = this.plugin.isDoneFile(state.noteCard.getFile())
+        state.noteCard.setDoneState(noteIsDone)
+        void state.noteCard.refreshContent()
     }
 
     private getVisiblePeriodTypes(enabledTypes: PeriodType[]): PeriodType[] {
@@ -352,6 +316,9 @@ export class PeriodicReviewView extends BasesView implements LifeTrackerPluginFi
                 if (this.plugin.settings.rememberColumnState) {
                     this.config.set(foldedConfigKey, folded)
                 }
+                if (!folded) {
+                    this.onColumnUnfolded(periodType)
+                }
             }
         })
 
@@ -377,10 +344,12 @@ export class PeriodicReviewView extends BasesView implements LifeTrackerPluginFi
             periodType,
             column,
             selectedDate: null,
+            selectedEntry: null,
             entries,
             noteCard: null,
             virtualSelector,
-            needsRefresh: false
+            selectorStale: false,
+            contentStale: false
         }
         this.columns.set(periodType, state)
 
@@ -389,22 +358,90 @@ export class PeriodicReviewView extends BasesView implements LifeTrackerPluginFi
             this.renderCreateNextYearButton(state, config)
         }
 
-        // Initialize the virtual selector with items
-        this.updateVirtualSelector(state, config)
+        // The period list is not built here: it depends on the selection of
+        // the parent columns, which is not known yet. renderColumns() builds
+        // it, one time, when the selection of all columns is known.
+    }
+
+    /**
+     * Build the period list and the content of every column from the column
+     * states. Called once the selection of all columns is known, so each list
+     * is built one time. Folded columns are left for onColumnUnfolded().
+     */
+    private renderColumns(): void {
+        for (const state of this.columns.values()) {
+            const config = this.plugin.settings[state.periodType]
+            const items = state.column.isFolded()
+                ? undefined
+                : this.buildVirtualItems(state, config)
+            this.updateVirtualSelector(state, config, items)
+            this.renderColumnContent(state, state.selectedEntry, items)
+        }
+    }
+
+    /**
+     * The user opened a column: do the work that was left out while it was
+     * folded.
+     */
+    private onColumnUnfolded(periodType: PeriodType): void {
+        const state = this.columns.get(periodType)
+        if (!state || this.isUnloaded) return
+
+        const config = this.plugin.settings[periodType]
+        const items =
+            state.selectorStale || state.contentStale
+                ? this.buildVirtualItems(state, config)
+                : undefined
+
+        if (state.selectorStale) {
+            this.updateVirtualSelector(state, config, items)
+        }
+        // A hidden list has no height and cannot scroll: render the rows of
+        // the real viewport and bring the selection back into view.
+        state.virtualSelector?.refreshLayout()
+
+        // The note of the selected period can have been created or deleted
+        // while the column was folded: take it from the new list.
+        const selectedTime = state.selectedDate?.getTime()
+        const entry = items
+            ? (items.find((item) => item.date.getTime() === selectedTime)?.entry ?? null)
+            : state.selectedEntry
+        const noteChanged = (entry?.file.path ?? null) !== (state.selectedEntry?.file.path ?? null)
+
+        if (state.contentStale || noteChanged) {
+            this.renderColumnContent(state, entry, items)
+        } else {
+            this.refreshNoteCard(state)
+        }
     }
 
     /**
      * Update the virtual selector with current items.
      * Uses caching for optimal performance.
+     *
+     * @param prebuiltItems - The items of this column, when the caller built
+     * them already for the current selection context
      */
-    private updateVirtualSelector(state: ColumnState, config: PeriodicNoteConfig): void {
+    private updateVirtualSelector(
+        state: ColumnState,
+        config: PeriodicNoteConfig,
+        prebuiltItems?: VirtualPeriodItem[]
+    ): void {
         if (!state.virtualSelector) return
+
+        // Nobody sees the list of a folded column, and a data update arrives
+        // for every change to any note of the base.
+        if (state.column.isFolded()) {
+            state.selectorStale = true
+            return
+        }
+        state.selectorStale = false
 
         // A parent period without a note on disk no longer blanks this column:
         // the selection context still carries the year/quarter/month/week the
         // child list needs, so the periods stay visible and selectable and a
         // child note can be created before its parent exists.
-        const items = this.buildVirtualItems(state, config)
+        const items = prebuiltItems ?? this.buildVirtualItems(state, config)
 
         if (items.length === 0) {
             state.virtualSelector.showEmptyState('No periods available')
@@ -430,25 +467,7 @@ export class PeriodicReviewView extends BasesView implements LifeTrackerPluginFi
      * Uses caching for filtered entries and generated periods.
      */
     private buildVirtualItems(state: ColumnState, config: PeriodicNoteConfig): VirtualPeriodItem[] {
-        // Use cache for filtered entries
-        // Use visibleTypes instead of enabledTypes so hidden columns don't affect filtering
-        const filteredEntries = filterEntriesByContext(
-            state.entries,
-            state.periodType,
-            config,
-            this.context,
-            this.visibleTypes,
-            this.cache
-        )
-
-        const dateEntryMap = new Map<number, BasesEntry>()
-        for (const entry of filteredEntries) {
-            const date = this.cache.extractDate(entry.file, config)
-            if (date) {
-                const normalized = getStartOfPeriod(date, state.periodType)
-                dateEntryMap.set(normalized.getTime(), entry)
-            }
-        }
+        const dateEntryMap = this.getEntriesInContext(state, config)
 
         // Use cache for periods
         // Use visibleTypes instead of enabledTypes so hidden columns don't affect period generation
@@ -490,6 +509,35 @@ export class PeriodicReviewView extends BasesView implements LifeTrackerPluginFi
         return items
     }
 
+    /**
+     * The notes of a column that are in the current selection context, by the
+     * start time of their period. Reads each date through the date cache.
+     */
+    private getEntriesInContext(
+        state: ColumnState,
+        config: PeriodicNoteConfig
+    ): Map<number, BasesEntry> {
+        // Use visibleTypes instead of enabledTypes so hidden columns don't affect filtering
+        const filteredEntries = filterEntriesByContext(
+            state.entries,
+            state.periodType,
+            config,
+            this.context,
+            this.visibleTypes,
+            this.cache
+        )
+
+        const dateEntryMap = new Map<number, BasesEntry>()
+        for (const entry of filteredEntries) {
+            const date = this.cache.extractDate(entry.file, config)
+            if (date) {
+                const normalized = getStartOfPeriod(date, state.periodType)
+                dateEntryMap.set(normalized.getTime(), entry)
+            }
+        }
+        return dateEntryMap
+    }
+
     private renderCreateNextYearButton(state: ColumnState, config: PeriodicNoteConfig): void {
         const headerActionsEl = state.column.getHeaderActionsEl()
         headerActionsEl.empty()
@@ -499,7 +547,7 @@ export class PeriodicReviewView extends BasesView implements LifeTrackerPluginFi
         let latestYear = currentYear
 
         for (const entry of state.entries) {
-            const date = extractDateFromNote(entry.file, config)
+            const date = this.cache.extractDate(entry.file, config)
             if (date) {
                 const year = date.getFullYear()
                 if (year > latestYear) {
@@ -514,7 +562,7 @@ export class PeriodicReviewView extends BasesView implements LifeTrackerPluginFi
 
         // Check if next year's note already exists
         const nextYearExists = state.entries.some((entry) => {
-            const date = extractDateFromNote(entry.file, config)
+            const date = this.cache.extractDate(entry.file, config)
             return date && date.getFullYear() === nextYear
         })
 
@@ -537,6 +585,9 @@ export class PeriodicReviewView extends BasesView implements LifeTrackerPluginFi
             void this.noteCreationService
                 .createPeriodicNote(nextYearDate, config, 'yearly')
                 .then((file) => {
+                    // The view can be closed while the note is created
+                    if (this.isUnloaded) return
+
                     if (file) {
                         const newEntry = { file } as BasesEntry
                         state.entries = [...state.entries, newEntry]
@@ -549,49 +600,6 @@ export class PeriodicReviewView extends BasesView implements LifeTrackerPluginFi
                     }
                 })
         })
-    }
-
-    private getAvailableDatesForColumn(
-        state: ColumnState,
-        config: PeriodicNoteConfig
-    ): { dates: Date[]; dateEntryMap: Map<number, BasesEntry> } {
-        // Use visibleTypes instead of enabledTypes so hidden columns don't affect filtering
-        const filteredEntries = filterEntriesByContext(
-            state.entries,
-            state.periodType,
-            config,
-            this.context,
-            this.visibleTypes
-        )
-        const dateEntryMap = new Map<number, BasesEntry>()
-
-        for (const entry of filteredEntries) {
-            const date = extractDateFromNote(entry.file, config)
-            if (date) {
-                const normalized = getStartOfPeriod(date, state.periodType)
-                dateEntryMap.set(normalized.getTime(), entry)
-            }
-        }
-
-        // Use visibleTypes instead of enabledTypes so hidden columns don't affect period generation
-        const contextPeriods = generatePeriodsForContext(
-            state.periodType,
-            this.context,
-            this.visibleTypes
-        )
-
-        // Include any dates from existing entries that aren't in the generated periods
-        // This ensures future notes (e.g., 2026 yearly) are shown if they exist
-        const contextPeriodSet = new Set(contextPeriods.map((d) => d.getTime()))
-        for (const entryTime of dateEntryMap.keys()) {
-            if (!contextPeriodSet.has(entryTime)) {
-                contextPeriods.push(new Date(entryTime))
-            }
-        }
-
-        contextPeriods.sort((a, b) => b.getTime() - a.getTime())
-
-        return { dates: contextPeriods, dateEntryMap }
     }
 
     private selectPeriod(state: ColumnState, date: Date, entry: BasesEntry | null): void {
@@ -673,42 +681,6 @@ export class PeriodicReviewView extends BasesView implements LifeTrackerPluginFi
     }
 
     /**
-     * Check if there's a previous period available in the column.
-     */
-    private hasPreviousPeriod(state: ColumnState): boolean {
-        if (!state.selectedDate) return false
-
-        const config = this.plugin.settings[state.periodType]
-        const items = this.buildVirtualItems(state, config)
-        if (items.length === 0) return false
-
-        const currentIndex = items.findIndex(
-            (item) => item.date.getTime() === state.selectedDate!.getTime()
-        )
-
-        // Previous = higher index (since sorted newest first)
-        return currentIndex !== -1 && currentIndex < items.length - 1
-    }
-
-    /**
-     * Check if there's a next period available in the column.
-     */
-    private hasNextPeriod(state: ColumnState): boolean {
-        if (!state.selectedDate) return false
-
-        const config = this.plugin.settings[state.periodType]
-        const items = this.buildVirtualItems(state, config)
-        if (items.length === 0) return false
-
-        const currentIndex = items.findIndex(
-            (item) => item.date.getTime() === state.selectedDate!.getTime()
-        )
-
-        // Next = lower index (since sorted newest first)
-        return currentIndex !== -1 && currentIndex > 0
-    }
-
-    /**
      * Cascade updates downward to child columns.
      * Updates all child columns to reflect the new parent selection.
      */
@@ -732,17 +704,26 @@ export class PeriodicReviewView extends BasesView implements LifeTrackerPluginFi
             const config = this.plugin.settings[childType]
             this.updateVirtualSelector(childState, config)
 
-            // Clear content area
-            childState.column.getContentEl().empty()
-            if (childState.noteCard) {
-                childState.noteCard.unload()
-                childState.noteCard = null
-            }
+            // Clear content area (no selection: nothing is rendered)
+            this.renderColumnContent(childState, null)
         }
     }
 
-    private renderColumnContent(state: ColumnState, entry: BasesEntry | null): void {
+    /**
+     * Render the content of a column: the card of the selected note, or the
+     * create button when the selected period has no note.
+     *
+     * @param prebuiltItems - The items of this column, when the caller built
+     * them already for the current selection context
+     */
+    private renderColumnContent(
+        state: ColumnState,
+        entry: BasesEntry | null,
+        prebuiltItems?: VirtualPeriodItem[]
+    ): void {
         const contentEl = state.column.getContentEl()
+        state.selectedEntry = entry
+        state.contentStale = false
 
         // Cleanup existing NoteCard if present
         if (state.noteCard) {
@@ -752,10 +733,19 @@ export class PeriodicReviewView extends BasesView implements LifeTrackerPluginFi
 
         contentEl.empty()
 
+        if (!state.selectedDate) return
+
+        // No card, and so no editor, in a column that nobody sees: an editor
+        // is a live CodeMirror view that runs the editor extensions of every
+        // plugin. onColumnUnfolded() renders the content when the user opens
+        // the column.
+        if (state.column.isFolded()) {
+            state.contentStale = true
+            return
+        }
+
         if (!entry) {
-            if (state.selectedDate) {
-                this.renderCreateNoteUI(contentEl, state)
-            }
+            this.renderCreateNoteUI(contentEl, state)
             return
         }
 
@@ -763,8 +753,15 @@ export class PeriodicReviewView extends BasesView implements LifeTrackerPluginFi
         // In review view: not foldable, always source mode, no mode toggle buttons
         // Use isDoneFile with the actual file reference for accurate status reading
         const isDone = this.plugin.isDoneFile(entry.file)
-        const hasPrev = this.hasPreviousPeriod(state)
-        const hasNext = this.hasNextPeriod(state)
+
+        // One list for both navigation buttons. Items are sorted newest first:
+        // the previous period is the next index, the next period the index before.
+        const selectedTime = state.selectedDate.getTime()
+        const items =
+            prebuiltItems ?? this.buildVirtualItems(state, this.plugin.settings[state.periodType])
+        const index = items.findIndex((item) => item.date.getTime() === selectedTime)
+        const hasPrev = index !== -1 && index < items.length - 1
+        const hasNext = index > 0
         state.noteCard = new NoteCard(
             contentEl,
             this.app,
@@ -812,6 +809,10 @@ export class PeriodicReviewView extends BasesView implements LifeTrackerPluginFi
                     config,
                     state.periodType
                 )
+                // The view can be closed while the note is created: a card
+                // made now would have no owner to unload it.
+                if (file && this.isUnloaded) return true
+
                 if (file) {
                     const newEntry = { file } as BasesEntry
                     state.entries = [...state.entries, newEntry]
@@ -828,43 +829,29 @@ export class PeriodicReviewView extends BasesView implements LifeTrackerPluginFi
     }
 
     private autoSelectMostRecent(): void {
-        // Process columns from parent to child
+        // Process columns from parent to child: the selection of a parent
+        // narrows the notes of its children. Nothing is rendered here.
         for (const periodType of [...PERIOD_TYPE_ORDER].reverse()) {
             const state = this.columns.get(periodType)
             if (!state) continue
 
             const config = this.plugin.settings[periodType]
-            const { dateEntryMap } = this.getAvailableDatesForColumn(state, config)
+            const dateEntryMap = this.getEntriesInContext(state, config)
 
             if (dateEntryMap.size === 0) continue
 
-            const existingDates = Array.from(dateEntryMap.keys())
-                .map((time) => new Date(time))
-                .sort((a, b) => b.getTime() - a.getTime())
+            // The current period when it has a note, the most recent note otherwise
+            const currentPeriodTime = getStartOfPeriod(new Date(), periodType).getTime()
+            const selectedTime = dateEntryMap.has(currentPeriodTime)
+                ? currentPeriodTime
+                : Math.max(...dateEntryMap.keys())
 
-            const currentPeriodDate = getStartOfPeriod(new Date(), periodType)
-            const currentPeriodEntry = dateEntryMap.get(currentPeriodDate.getTime())
-
-            const selectedDate = currentPeriodEntry ? currentPeriodDate : existingDates[0]!
-            const entry = dateEntryMap.get(selectedDate.getTime())!
-
-            state.selectedDate = selectedDate
-            this.context.updateForPeriod(periodType, selectedDate, true)
-            // Update virtual selector selection
-            if (state.virtualSelector) {
-                state.virtualSelector.setSelection(selectedDate)
-            }
-            this.renderColumnContent(state, entry)
+            state.selectedDate = new Date(selectedTime)
+            state.selectedEntry = dateEntryMap.get(selectedTime) ?? null
+            this.context.updateForPeriod(periodType, state.selectedDate, true)
         }
 
-        // Refresh child columns with proper context
-        for (const periodType of [...PERIOD_TYPE_ORDER].reverse()) {
-            const state = this.columns.get(periodType)
-            if (!state || !state.selectedDate) continue
-
-            this.cascadeDownwardWithSelection(periodType)
-            break
-        }
+        this.renderColumns()
     }
 
     /**
@@ -887,27 +874,15 @@ export class PeriodicReviewView extends BasesView implements LifeTrackerPluginFi
             if (!selectedDate) continue
 
             // Find the entry for this date
-            const { dateEntryMap } = this.getAvailableDatesForColumn(state, config)
-            const entry = dateEntryMap.get(selectedDate.getTime())
+            const entry = this.getEntriesInContext(state, config).get(selectedDate.getTime())
 
             state.selectedDate = selectedDate
+            state.selectedEntry = entry ?? null
             // Update existence based on whether entry was found (it might be newly created)
             this.context.setExists(periodType, entry !== undefined)
-            // Update virtual selector selection
-            if (state.virtualSelector) {
-                state.virtualSelector.setSelection(selectedDate)
-            }
-            this.renderColumnContent(state, entry ?? null)
         }
 
-        // Refresh child columns with proper context
-        for (const periodType of [...PERIOD_TYPE_ORDER].reverse()) {
-            const state = this.columns.get(periodType)
-            if (!state || !state.selectedDate) continue
-
-            this.cascadeDownwardWithSelection(periodType)
-            break
-        }
+        this.renderColumns()
     }
 
     /**
@@ -941,22 +916,6 @@ export class PeriodicReviewView extends BasesView implements LifeTrackerPluginFi
             case 'daily':
                 // Daily doesn't have a separate selection in context
                 return null
-        }
-    }
-
-    private cascadeDownwardWithSelection(periodType: PeriodType): void {
-        const childTypes = getChildPeriodTypes(periodType).filter((ct) => this.columns.has(ct))
-
-        for (const childType of childTypes) {
-            const childState = this.columns.get(childType)
-            if (!childState) continue
-
-            const config = this.plugin.settings[childType]
-            this.updateVirtualSelector(childState, config)
-
-            if (childState.selectedDate && childState.virtualSelector) {
-                childState.virtualSelector.setSelection(childState.selectedDate)
-            }
         }
     }
 
