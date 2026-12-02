@@ -145,6 +145,11 @@ The Periodic Review view passes `initiallyFolded` from the persisted Base config
 (`folded_{periodType}`) and an `onFoldChange` that writes it back — both gated by the
 global `rememberColumnState` setting.
 
+A folded column does no work in the view: no period list, no card, no editor.
+`onFoldChange(false)` is also the hook where the view does that work
+(`PeriodicReviewView.onColumnUnfolded`). See "Folded Columns Do No Work" in
+`Business Rules.md`.
+
 ### Key Methods
 
 | Method                 | Description                   |
