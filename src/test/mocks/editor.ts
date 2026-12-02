@@ -11,19 +11,37 @@ import { codeFolding } from '@codemirror/language'
 type Listener = (event: unknown) => void
 
 export class FakeElement {
+    /** Height of an element that is displayed, in pixels. */
+    static visibleHeight = 140
+
     children: FakeElement[] = []
+    parent: FakeElement | null = null
     listeners = new Map<string, Set<Listener>>()
     disabled = false
+    className = ''
+    textContent = ''
+    scrollTop = 0
+    /** Inline styles, as the code under test sets them (`style.display`). */
+    style: Record<string, string> = {}
+    private classes = new Set<string>()
     classList = {
-        toggle: (): boolean => false,
-        add: (): void => undefined,
-        remove: (): void => undefined
+        toggle: (name: string, force?: boolean): boolean => {
+            const on = force ?? !this.classes.has(name)
+            if (on) this.classes.add(name)
+            else this.classes.delete(name)
+            return on
+        },
+        add: (name: string): void => {
+            this.classes.add(name)
+        },
+        remove: (name: string): void => {
+            this.classes.delete(name)
+        },
+        contains: (name: string): boolean => this.classes.has(name)
     }
 
     private createChild(): FakeElement {
-        const child = new FakeElement()
-        this.children.push(child)
-        return child
+        return this.appendChild(new FakeElement())
     }
 
     createDiv(): FakeElement {
@@ -38,16 +56,55 @@ export class FakeElement {
         return this.createChild()
     }
 
+    appendChild(child: FakeElement): FakeElement {
+        child.parent = this
+        this.children.push(child)
+        return child
+    }
+
+    remove(): void {
+        if (!this.parent) return
+        this.parent.children = this.parent.children.filter((child) => child !== this)
+        this.parent = null
+    }
+
     empty(): void {
         this.children = []
     }
 
-    addClass(): void {}
+    addClass(name: string): void {
+        this.classes.add(name)
+    }
+
+    removeClass(name: string): void {
+        this.classes.delete(name)
+    }
 
     setAttribute(): void {}
 
     contains(): boolean {
         return false
+    }
+
+    querySelector(): null {
+        return null
+    }
+
+    /** Hide or show the element, as an inline `display: none` does. */
+    setDisplayed(displayed: boolean): void {
+        const display = displayed ? '' : 'none'
+        this.style['display'] = display
+    }
+
+    /**
+     * As in a browser: an element below a `display: none` has no height (and
+     * cannot scroll).
+     */
+    get clientHeight(): number {
+        for (let el: FakeElement | null = this.parent; el; el = el.parent) {
+            if (el.style['display'] === 'none') return 0
+        }
+        return this.style['display'] === 'none' ? 0 : FakeElement.visibleHeight
     }
 
     get lastElementChild(): FakeElement | null {
@@ -260,6 +317,23 @@ export function createFakeApp(): FakeAppHandle {
 export function installFakeActiveDocument(): void {
     const scope = window as unknown as { activeDocument: unknown }
     scope.activeDocument = { win: { createDiv: (): FakeElement => new FakeElement() } }
+}
+
+/**
+ * The DOM globals that the Periodic Review columns use: Obsidian's global
+ * `createDiv()` and `requestAnimationFrame` (run at once).
+ */
+export function installFakeDom(): void {
+    installFakeActiveDocument()
+    const scope = window as unknown as {
+        createDiv: () => FakeElement
+        requestAnimationFrame: (callback: () => void) => number
+    }
+    scope.createDiv = (): FakeElement => new FakeElement()
+    scope.requestAnimationFrame = (callback: () => void): number => {
+        callback()
+        return 0
+    }
 }
 
 export function createFakeFile(path: string): TFile {

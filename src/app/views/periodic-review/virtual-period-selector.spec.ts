@@ -1,6 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 import { TFile, type BasesEntry } from 'obsidian'
-import { haveSameRows, type VirtualPeriodItem } from './virtual-period-selector'
+import {
+    VirtualPeriodSelector,
+    haveSameRows,
+    type VirtualPeriodItem
+} from './virtual-period-selector'
+import { FakeElement, installFakeDom } from '../../../test/mocks/editor'
 
 function entry(path: string): BasesEntry {
     const file = new TFile()
@@ -56,5 +61,29 @@ describe('haveSameRows', () => {
         const moved = item(1, { entry: entry('Archive/2026-01-01.md') })
 
         expect(haveSameRows([item(1)], [moved])).toBe(false)
+    })
+})
+
+describe('VirtualPeriodSelector.refreshLayout', () => {
+    test('renders the rows of the real viewport and scrolls to the selection after the list was hidden', () => {
+        installFakeDom()
+        const container = new FakeElement()
+        container.setDisplayed(false)
+        const selector = new VirtualPeriodSelector(container.asHTMLElement(), () => undefined)
+        const rows = container.children[1]!
+
+        selector.setItems(Array.from({ length: 28 }, (_, index) => item(28 - index)))
+        selector.setSelection(new Date(2026, 0, 13))
+
+        // Hidden: no height, so only the buffer rows
+        expect(rows.children.length).toBe(6)
+
+        container.setDisplayed(true)
+        selector.refreshLayout()
+
+        // 140px viewport = 5 rows, plus the 5 buffer rows, plus the first
+        expect(rows.children.length).toBe(11)
+        // January 13 is row 15: its bottom (16 x 28) is the bottom of the viewport
+        expect(container.scrollTop).toBe(16 * 28 - 140)
     })
 })

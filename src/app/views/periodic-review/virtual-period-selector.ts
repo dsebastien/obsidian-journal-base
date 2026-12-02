@@ -203,6 +203,16 @@ export class VirtualPeriodSelector extends Component {
     }
 
     /**
+     * Call when the list is displayed again after it was hidden (a folded
+     * column). A hidden list has no height and cannot scroll: the rows of the
+     * real viewport are rendered, and the selection is brought back into view.
+     */
+    refreshLayout(): void {
+        this.renderVisibleItems()
+        this.scrollToSelection()
+    }
+
+    /**
      * Scroll to bring a specific item into view by index.
      */
     scrollToIndex(index: number): void {
