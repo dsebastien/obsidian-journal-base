@@ -171,6 +171,16 @@ The global `collapseFrontmatter` setting (default **on**) folds a note's leading
 
 The global `rememberColumnState` setting (default **on**) persists each Periodic Review column's collapsed/expanded state in the Base view config (key `folded_{periodType}`), restoring it when the view reopens. Persistence is per-Base (stored in the Base file) but gated by the global setting: while off, no state is written and all columns open expanded, ignoring any previously stored keys.
 
+### Folded Columns Do No Work
+
+A folded Periodic Review column MUST NOT build its period list, its card or an editor, on the first open and on every later update. The column state keeps the selection (`selectedDate`, `selectedEntry`), so the folded parents still narrow the lists of their children. The work is done when the user opens the column (`onColumnUnfolded`): the list is built, the card is made, and a card that exists already is refreshed.
+
+A column that the user folds keeps the editor it has (cursor, scroll position and undo history stay), but its card is not refreshed while it is folded.
+
+On the first open and on a full rebuild, the selection of all columns is resolved first (parent to child, from the notes only), and each open column then builds its list one time (`renderColumns`).
+
+Rationale: issue #57. An editor is a live CodeMirror view that runs the editor extensions of every plugin (see "Component Lifecycle"), and each data update read the note of every card, the hidden ones too.
+
 ---
 
 ## Period Type Hierarchy
