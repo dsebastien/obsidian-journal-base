@@ -26,13 +26,14 @@ interface PeriodicNoteConfig {
 ```
 
 **Format Examples**:
-| Period | Format | Example Filename |
-|-----------|-------------------|-------------------|
-| Daily | `YYYY-MM-DD` | `2025-12-18.md` |
-| Weekly | `gggg-[W]ww` | `2025-W51.md` |
-| Monthly | `YYYY-MM` | `2025-12.md` |
-| Quarterly | `YYYY-[Q]Q` | `2025-Q4.md` |
-| Yearly | `YYYY` | `2025.md` |
+
+| Period    | Format       | Example Filename |
+| --------- | ------------ | ---------------- |
+| Daily     | `YYYY-MM-DD` | `2025-12-18.md`  |
+| Weekly    | `gggg-[W]ww` | `2025-W51.md`    |
+| Monthly   | `YYYY-MM`    | `2025-12.md`     |
+| Quarterly | `YYYY-[Q]Q`  | `2025-Q4.md`     |
+| Yearly    | `YYYY`       | `2025.md`        |
 
 Formats can include folders: `YYYY/WW/YYYY-MM-DD` → `2025/51/2025-12-18.md`
 
