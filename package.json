@@ -90,7 +90,7 @@
         "@codemirror/state": "6.7.6",
         "@codemirror/view": "6.44.2",
         "date-fns": "4.4.0",
-        "immer": "11.2.13",
+        "immer": "11.2.14",
         "zod": "4.6.7"
     },
     "overrides": {
