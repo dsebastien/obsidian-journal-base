@@ -54,6 +54,9 @@ function createMockApp(
         existingFolders?: string[]
         templaterPlugin?: unknown
         createdFile?: MockTFile | null
+        /** As Windows and macOS: a lookup is exact, but two names cannot differ only in case */
+        ignoresCase?: boolean
+        createError?: Error
     } = {}
 ): MockApp {
     const {
@@ -61,12 +64,16 @@ function createMockApp(
         existingFile = null,
         existingFolders = [],
         templaterPlugin = null,
-        createdFile = null
+        createdFile = null,
+        ignoresCase = false,
+        createError
     } = options
 
     const enabledPluginsSet = new Set(enabledPlugins)
     const folderSet = new Set(existingFolders)
     const createdFolders: string[] = []
+    const isTaken = (path: string, names: string[]): boolean =>
+        ignoresCase && names.some((name) => name.toLowerCase() === path.toLowerCase())
 
     const mockVault: MockVault = {
         getFileByPath: mock((path: string) => {
@@ -82,10 +89,17 @@ function createMockApp(
             return null
         }),
         create: mock((path: string, _content: string) => {
+            if (createError) return Promise.reject(createError)
+            if (isTaken(path, existingFile ? [existingFile.path] : [])) {
+                return Promise.reject(new Error('File already exists.'))
+            }
             const file: MockTFile = { path, name: path.split('/').pop() }
             return Promise.resolve(createdFile ?? file)
         }),
         createFolder: mock((path: string) => {
+            if (isTaken(path, existingFolders)) {
+                return Promise.reject(new Error('Folder already exists.'))
+            }
             createdFolders.push(path)
             return Promise.resolve({ path, name: path.split('/').pop() } as MockTFolder)
         })
@@ -712,17 +726,39 @@ describe('NoteCreationService', () => {
         })
 
         describe('error handling', () => {
-            test('returns null and shows notice when file creation fails', async () => {
-                const app = createMockApp({
-                    existingFolders: ['Daily']
-                })
-                app.vault.create = mock(() => Promise.reject(new Error('Failed to create file')))
+            test.each<[string, Parameters<typeof createMockApp>[0], string, string]>([
+                [
+                    'the vault gives no reason',
+                    { existingFolders: ['Daily'], createError: new Error('') },
+                    'YYYY-MM-DD',
+                    'Failed to create note: 2024-01-15'
+                ],
+                // Names that differ only in case: `year 2024` was made before the
+                // format was read right (issue #69), it now gives `Year 2024`
+                [
+                    'a note has the name in another case',
+                    {
+                        existingFolders: ['Daily'],
+                        existingFile: { path: 'Daily/year 2024.md' },
+                        ignoresCase: true
+                    },
+                    '[Year] YYYY',
+                    'Failed to create note: Year 2024. File already exists.'
+                ],
+                [
+                    'a folder has the name in another case',
+                    { existingFolders: ['Daily', 'Daily/year 2024'], ignoresCase: true },
+                    '[Year] YYYY/YYYY-MM-DD',
+                    'Failed to create note: Year 2024/2024-01-15. Folder already exists.'
+                ]
+            ])('returns null and shows a notice when %s', async (_, vault, format, notice) => {
+                const app = createMockApp(vault)
                 const service = new NoteCreationService(app as unknown as App)
 
                 const config: PeriodicNoteConfig = {
                     enabled: true,
                     folder: 'Daily',
-                    format: 'YYYY-MM-DD',
+                    format,
                     template: ''
                 }
 
@@ -733,7 +769,8 @@ describe('NoteCreationService', () => {
                 )
 
                 expect(result).toBeNull()
-                expect(mockNotice).toHaveBeenCalled()
+                expect(mockNotice).toHaveBeenCalledTimes(1)
+                expect(mockNotice).toHaveBeenCalledWith(notice, 5000)
             })
         })
     })
