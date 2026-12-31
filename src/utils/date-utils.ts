@@ -301,7 +301,16 @@ function buildDateFromComponents(components: DateComponents): Date | null {
         }
         const isoYear = weekYear ?? year
         const date = parse(`${isoYear}-${String(week).padStart(2, '0')}`, 'RRRR-II', new Date())
-        return isValid(date) ? addDays(date, (isoWeekday ?? 1) - 1) : null
+        if (!isValid(date)) {
+            return null
+        }
+        if (isoWeekday === undefined) {
+            return date
+        }
+        // A calendar year is not always the year of the ISO week: 1 January 2027 is
+        // `2027-W53-5`. Refuse a day outside the year of the name.
+        const dayOfWeek = addDays(date, isoWeekday - 1)
+        return weekYear === undefined && dayOfWeek.getFullYear() !== year ? null : dayOfWeek
     }
 
     // Quarter.

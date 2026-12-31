@@ -510,6 +510,18 @@ describe('date-utils', () => {
             expect(parseDateFromFormat(name, format)).toEqual(expected)
         })
 
+        test('a weekday of a calendar year is refused when it lies in another year', () => {
+            // 1 January 2027 is in week 53 of 2026. Read as week 53 of 2027, its name
+            // would be a day of January 2028.
+            const name = formatDate(new Date(2027, 0, 1), 'YYYY-[W]WW-E')
+            expect(name).toBe('2027-W53-5')
+            expect(parseDateFromFormat(name, 'YYYY-[W]WW-E')).toBeNull()
+            // 29 December 2025 is in week 1 of 2026
+            expect(parseDateFromFormat('2025-W01-1', 'YYYY-[W]WW-E')).toBeNull()
+            // The ISO week year says which week is meant
+            expect(parseDateFromFormat('2026-W53-5', 'GGGG-[W]WW-E')).toEqual(new Date(2027, 0, 1))
+        })
+
         test('a week with a locale weekday is refused, not read as its Monday', () => {
             // `e` is 0-6 in moment and 1-7 here: which day it means is not known
             expect(parseDateFromFormat('2026-W02-3', 'GGGG-[W]WW-e')).toBeNull()
