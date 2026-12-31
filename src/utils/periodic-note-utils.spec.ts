@@ -117,6 +117,17 @@ describe('detectPeriodType', () => {
             ).toBe('daily')
         })
 
+        test('a format with single-letter tokens and literal text is told apart', () => {
+            // Issue #69: such a name was parsed, but could not be formatted to compare
+            const settings = buildSettings({
+                daily: { enabled: true, folder: 'DAILY', format: '[Day] D-M-YYYY', template: '' },
+                weekly: { enabled: true, folder: 'DAILY', format: 'GGGG-[W]W', template: '' }
+            })
+
+            expect(detectPeriodType(mockFile('DAILY/2026-W2.md'), settings)).toBe('weekly')
+            expect(detectPeriodType(mockFile('DAILY/Day 5-1-2026.md'), settings)).toBe('daily')
+        })
+
         test('a name matching no configured format falls back to the folder match', () => {
             expect(detectPeriodType(mockFile('DAILY/Scratch.md'), sharedFolderSettings)).toBe(
                 'daily'

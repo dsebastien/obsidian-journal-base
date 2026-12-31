@@ -63,6 +63,14 @@ describe('periodic-note-commands', () => {
             )
         })
 
+        test('formats a single-letter token next to literal text', () => {
+            // Issue #69: this threw, so the command did nothing
+            const weeklyConfig: PeriodicNoteConfig = { ...config, format: 'GGGG-[W]W' }
+            expect(resolvePeriodNotePath(weeklyConfig, new Date(2026, 0, 7), 'weekly')).toBe(
+                'Journal/Daily/2026-W2.md'
+            )
+        })
+
         test('omits the leading slash when folder is empty', () => {
             const rootConfig: PeriodicNoteConfig = { ...config, folder: '' }
             const date = new Date(2026, 5, 20)
