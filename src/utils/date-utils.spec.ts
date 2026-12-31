@@ -508,9 +508,13 @@ describe('date-utils', () => {
             // Timestamps are decorative
             ['2026-01-07 at 1767740400', 'YYYY-MM-DD [at] X', new Date(2026, 0, 7)],
             ['2026-01-07 at 1767740400000', 'YYYY-MM-DD [at] x', new Date(2026, 0, 7)],
+            ['1969-12-31 at -43200', 'YYYY-MM-DD [at] X', new Date(1969, 11, 31)],
             // The time is decorative (date-fns refuses these formats: `MM` and `MMMM`)
             ['2026-01-January-07 AM', 'YYYY-MM-MMMM-DD A', new Date(2026, 0, 7)],
             ['2026-01-January-07 +01:00', 'YYYY-MM-MMMM-DD Z', new Date(2026, 0, 7)],
+            // `_` and an apostrophe are text here too
+            ['2026_05_May', 'YYYY_MM_MMMM', new Date(2026, 4, 1)],
+            ["2026'05'May", "YYYY'MM[']MMMM", new Date(2026, 4, 1)],
             // A week year of two digits is not the year 26
             ['26-W2', 'gg-[W]w', new Date(2026, 0, 5)],
             ['26-W2', 'GG-[W]W', new Date(2026, 0, 5)],
