@@ -10,6 +10,7 @@ import {
     parseDateFromFormat
 } from './date-utils'
 import { isNoteDone, setNoteDone } from './frontmatter-utils'
+import { getFilenameFormat } from './periodic-note-utils'
 
 /**
  * Get the period identifier (formatted date string) for a given date and period type.
@@ -79,15 +80,6 @@ function getMarkdownFilesInFolder(app: App, folderPath: string): TFile[] {
 function isDateInPeriod(date: Date, periodStart: Date, periodEnd: Date): boolean {
     const time = date.getTime()
     return time >= periodStart.getTime() && time <= periodEnd.getTime()
-}
-
-/**
- * Extract the filename format from a full format string that may include path components.
- * E.g., "YYYY/WW/YYYY-MM-DD" → "YYYY-MM-DD"
- */
-function getFilenameFormat(format: string): string {
-    const parts = format.split('/')
-    return parts[parts.length - 1] ?? format
 }
 
 /**

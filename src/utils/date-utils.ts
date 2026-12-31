@@ -35,8 +35,8 @@ import type { PeriodType } from '../app/types'
  *   YYYY → yyyy
  *   MM → MM
  *   DD → dd
- *   gggg → yyyy (ISO week year - handled specially)
- *   ww → ww (ISO week)
+ *   gggg → RRRR (ISO week year)
+ *   ww → II (ISO week) next to a week year, else ww (locale week)
  *   [Q] → 'Q' (literal Q)
  *   Q → Q (quarter)
  */
@@ -91,6 +91,7 @@ interface DateComponents {
     monthIndex?: number
     day?: number
     week?: number
+    localeWeek?: number
     quarter?: number
     dayOfYear?: number
     isoWeekday?: number
@@ -160,14 +161,14 @@ const TOKEN_TABLE: ReadonlyArray<{
     { token: 'ddd', pattern: NAME_PATTERN, capture: null },
     { token: 'dd', pattern: NAME_PATTERN, capture: null },
     { token: 'WW', pattern: '\\d{2}', capture: 'week' },
-    { token: 'ww', pattern: '\\d{2}', capture: 'week' },
+    { token: 'ww', pattern: '\\d{2}', capture: 'localeWeek' },
     { token: 'Wo', pattern: ORDINAL_PATTERN, capture: 'week' },
-    { token: 'wo', pattern: ORDINAL_PATTERN, capture: 'week' },
+    { token: 'wo', pattern: ORDINAL_PATTERN, capture: 'localeWeek' },
     { token: 'Qo', pattern: ORDINAL_PATTERN, capture: 'quarter' },
     { token: 'Mo', pattern: ORDINAL_PATTERN, capture: 'monthIndex' },
     { token: 'Do', pattern: ORDINAL_PATTERN, capture: 'day' },
     { token: 'W', pattern: '\\d{1,2}', capture: 'week' },
-    { token: 'w', pattern: '\\d{1,2}', capture: 'week' },
+    { token: 'w', pattern: '\\d{1,2}', capture: 'localeWeek' },
     { token: 'Q', pattern: '\\d', capture: 'quarter' },
     { token: 'M', pattern: '\\d{1,2}', capture: 'monthIndex' },
     { token: 'D', pattern: '\\d{1,2}', capture: 'day' },
@@ -276,8 +277,10 @@ export function parseDateFromFormatTolerant(filename: string, formatStr: string)
 }
 
 function buildDateFromComponents(components: DateComponents): Date | null {
-    const { year, weekYear, monthIndex, day, week, quarter, dayOfYear } = components
+    const { year, weekYear, monthIndex, day, localeWeek, quarter, dayOfYear } = components
     const { isoWeekday, localeWeekday } = components
+    // Next to a week year, `ww` is written as the ISO week.
+    const week = components.week ?? (weekYear === undefined ? undefined : localeWeek)
 
     // Full year-month-day (covers daily and any format with a concrete day).
     if (year !== undefined && monthIndex !== undefined && day !== undefined) {
@@ -315,6 +318,13 @@ function buildDateFromComponents(components: DateComponents): Date | null {
         return weekYear === undefined && dayOfWeek.getFullYear() !== year ? null : dayOfWeek
     }
 
+    // Locale week (`ww` next to a calendar year).
+    if (year !== undefined && localeWeek !== undefined && weekYear === undefined) {
+        return localeWeekday === undefined
+            ? buildDateFromLocaleWeek(year, localeWeek, components)
+            : null
+    }
+
     // Quarter.
     if (year !== undefined && quarter !== undefined) {
         if (quarter < 1 || quarter > 4) {
@@ -346,6 +356,43 @@ function buildDateFromComponents(components: DateComponents): Date | null {
     }
 
     return null
+}
+
+/**
+ * The date that is written as this calendar year and this locale week: the Monday of
+ * that week, or the day of `isoWeekday`.
+ *
+ * The year is the year of the day and not of the week: 28 December 2026 is in week 1 of
+ * 2027, and its name is `2026-W01`. When two dates have the name (`2029-W01` is 1 January
+ * and 31 December 2029), it is read as the first.
+ */
+function buildDateFromLocaleWeek(
+    year: number,
+    localeWeek: number,
+    { monthIndex, quarter, day, isoWeekday }: DateComponents
+): Date | null {
+    const dateInWeekOf = (weekYear: number): Date => {
+        const name = `${weekYear}-${String(localeWeek).padStart(2, '0')}`
+        const sunday = parse(name, 'YYYY-ww', new Date(), { useAdditionalWeekYearTokens: true })
+        // Midnight, also when the Sunday starts at 01:00 because of summer time
+        return startOfDay(addDays(sunday, (isoWeekday ?? 1) % 7))
+    }
+    const hasThisName = (date: Date): boolean =>
+        date.getFullYear() === year &&
+        (monthIndex === undefined || date.getMonth() === monthIndex) &&
+        (quarter === undefined || dateFnsGetQuarter(date) === quarter) &&
+        (day === undefined || date.getDate() === day)
+
+    const date = dateInWeekOf(year)
+    if (!isValid(date)) return null
+    if (hasThisName(date)) return date
+
+    const laterDate = dateInWeekOf(year + 1)
+    if (hasThisName(laterDate)) return laterDate
+
+    // Not a name that the plugin writes. Without a weekday it still says which week is
+    // meant: `2022-W01` is the week around 1 January 2022.
+    return isoWeekday === undefined ? date : null
 }
 
 /**
@@ -478,6 +525,25 @@ export function convertMomentToDateFns(momentFormat: string): string {
     // Neighbours become one literal: date-fns reads `'a''b'` as `a'b`.
     return result.replace(/'+/g, (marks) =>
         quoteLiteralText(literals.splice(0, marks.length).join(''))
+    )
+}
+
+/** The date-fns tokens of a format, without its text. */
+function getDateFnsTokens(formatStr: string): string {
+    return convertMomentToDateFns(formatStr).replace(/'(?:''|[^'])*'/g, '')
+}
+
+/** Whether the format writes a calendar year with the locale week, as `YYYY-[W]ww` does. */
+export function hasYearWithLocaleWeek(formatStr: string): boolean {
+    if (!formatStr.includes('w')) return false
+    const tokens = getDateFnsTokens(formatStr)
+    return tokens.includes('y') && tokens.includes('w')
+}
+
+/** The same format, with the ISO week in place of the locale week. */
+export function replaceLocaleWeekByIsoWeek(formatStr: string): string {
+    return formatStr.replace(new RegExp(`${LITERAL_TEXT}|w`, 'g'), (match) =>
+        match === 'w' ? 'W' : match
     )
 }
 

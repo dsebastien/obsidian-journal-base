@@ -43,6 +43,16 @@ describe('getFilenameFormat', () => {
         expect(getFilenameFormat('YYYY/gggg-[W]ww')).toBe('gggg-[W]ww')
     })
 
+    // Issue #80: a week year in a folder makes `ww` the ISO week in the whole format
+    test('the week keeps the meaning that it has in the whole format', () => {
+        expect(getFilenameFormat('gggg/YYYY-[W]ww')).toBe('YYYY-[W]WW')
+        expect(getFilenameFormat('GGGG/[ww] w YYYY')).toBe('[ww] W YYYY')
+        expect(getFilenameFormat('YYYY/YYYY-[W]ww')).toBe('YYYY-[W]ww')
+        expect(getFilenameFormat('[gggg]/YYYY-[W]ww')).toBe('YYYY-[W]ww')
+        expect(getFilenameFormat('gggg/[W]w/YYYY-MM-DD')).toBe('YYYY-MM-DD')
+        expect(getFilenameFormat('gggg/[W]ww')).toBe('[W]ww')
+    })
+
     test('falls back to full format when trailing separator leaves no filename', () => {
         expect(getFilenameFormat('YYYY-MM-DD/')).toBe('YYYY-MM-DD/')
     })
@@ -126,6 +136,18 @@ describe('detectPeriodType', () => {
 
             expect(detectPeriodType(mockFile('DAILY/2026-W2.md'), settings)).toBe('weekly')
             expect(detectPeriodType(mockFile('DAILY/Day 5-1-2026.md'), settings)).toBe('daily')
+        })
+
+        test('a calendar year with the locale week is told apart in every year', () => {
+            // Issue #80: `2027-W02` was read as the ISO week and compared as `2027-W03`
+            const settings = buildSettings({
+                daily: { enabled: true, folder: 'DAILY', format: 'YYYY-MM-DD', template: '' },
+                weekly: { enabled: true, folder: 'DAILY', format: 'YYYY-[W]ww', template: '' }
+            })
+
+            expect(detectPeriodType(mockFile('DAILY/2027-W02.md'), settings)).toBe('weekly')
+            expect(detectPeriodType(mockFile('DAILY/2026-W01.md'), settings)).toBe('weekly')
+            expect(detectPeriodType(mockFile('DAILY/2027-01-04.md'), settings)).toBe('daily')
         })
 
         test('a name matching no configured format falls back to the folder match', () => {
@@ -267,6 +289,19 @@ describe('extractDateFromNote — issue #42 nested folders and custom formats', 
         expect(date).not.toBeNull()
         expect(date?.getFullYear()).toBe(2026)
         expect(date?.getMonth()).toBe(5) // June
+    })
+})
+
+// Issue #80
+describe('extractDateFromNote with a calendar year and the locale week', () => {
+    test.each([
+        ['Weekly/2027-W02.md', 'YYYY-[W]ww'],
+        ['Weekly/2027/2027-W02.md', 'YYYY/YYYY-[W]ww'],
+        // The week year in the folder makes it the ISO week: `2027/2027-W01`
+        ['Weekly/2027/2027-W01.md', 'gggg/YYYY-[W]ww']
+    ])('%s (%s) is the week of 4 January 2027', (path, format) => {
+        const config = { enabled: true, folder: 'Weekly', format, template: '' }
+        expect(extractDateFromNote(mockFile(path), config)).toEqual(new Date(2027, 0, 4))
     })
 })
 
