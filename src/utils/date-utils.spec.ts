@@ -511,6 +511,9 @@ describe('date-utils', () => {
             // The time is decorative (date-fns refuses these formats: `MM` and `MMMM`)
             ['2026-01-January-07 AM', 'YYYY-MM-MMMM-DD A', new Date(2026, 0, 7)],
             ['2026-01-January-07 +01:00', 'YYYY-MM-MMMM-DD Z', new Date(2026, 0, 7)],
+            // A week year of two digits is not the year 26
+            ['26-W2', 'gg-[W]w', new Date(2026, 0, 5)],
+            ['26-W2', 'GG-[W]W', new Date(2026, 0, 5)],
             // Ordinals
             ['2026-01-January 7th', 'YYYY-MM-MMMM Do', new Date(2026, 0, 7)],
             ['2026-5th-May', 'YYYY-Mo-MMMM', new Date(2026, 4, 1)],
