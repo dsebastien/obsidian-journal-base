@@ -266,6 +266,7 @@ describe('date-utils', () => {
             ["[']YY", "'26"],
             ["['']YY", "''26"],
             ["['tis] D [o']", "'tis 5 o'"],
+            ["[a]'2026'[b]", "a'2026'b"],
             // Brackets: empty, side by side, with no end, one inside the other
             ['YYYY[]MM', '202601'],
             ['[a][b] D', 'ab 5'],
