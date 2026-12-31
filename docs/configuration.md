@@ -28,15 +28,36 @@ Uses Moment.js format tokens:
 | `MM`     | 2-digit month                                             | 01-12    |
 | `MMMM`   | Full month name                                           | January  |
 | `MMM`    | Short month name                                          | Jan      |
+| `M`      | Month without a leading zero                              | 1-12     |
 | `DD`     | 2-digit day                                               | 01-31    |
+| `D`      | Day without a leading zero                                | 1-31     |
 | `dddd`   | Full weekday name                                         | Saturday |
 | `ddd`    | Short weekday name                                        | Sat      |
 | `GGGG`   | ISO week year (the year the ISO week belongs to)          | 2025     |
 | `gggg`   | Locale week year (starts weeks on Sunday — prefer `GGGG`) | 2025     |
+| `WW`     | ISO week                                                  | 01-53    |
+| `W`      | ISO week without a leading zero                           | 1-53     |
 | `ww`     | ISO week                                                  | 01-53    |
 | `[Q]`    | Literal "Q"                                               | Q        |
 | `Q`      | Quarter                                                   | 1-4      |
 | `[text]` | Literal text                                              | text     |
+
+### Literal text
+
+Put text in square brackets. It stays exactly as you write it, also when its letters
+are tokens, and every token works next to it:
+
+| Format            | Result          |
+| ----------------- | --------------- |
+| `GGGG-[W]W`       | `2025-W3`       |
+| `[Day] D-M-YYYY`  | `Day 15-1-2025` |
+| `[Year] YYYY`     | `Year 2025`     |
+| `[Seb's] YYYY-MM` | `Seb's 2025-01` |
+
+An apostrophe on its own needs no brackets: `MMM 'YY` gives `Jan '25`. Do not use quotes
+to enclose text, use brackets.
+
+### Decorative tokens
 
 Decorative tokens such as the weekday name (`dddd`) and a month name combined with
 the month number (`YYYY-MM-MMMM`) are supported — for example `YYYY-MM-DD-dddd`

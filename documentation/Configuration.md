@@ -105,11 +105,15 @@ Uses Moment.js format tokens. Common patterns:
 | `MM`     | 2-digit month                                             | 01-12    |
 | `MMMM`   | Full month name                                           | January  |
 | `MMM`    | Short month name                                          | Jan      |
+| `M`      | Month without a leading zero                              | 1-12     |
 | `DD`     | 2-digit day                                               | 01-31    |
+| `D`      | Day without a leading zero                                | 1-31     |
 | `dddd`   | Full weekday name                                         | Saturday |
 | `ddd`    | Short weekday name                                        | Sat      |
 | `GGGG`   | ISO week year (the year the ISO week belongs to)          | 2025     |
 | `gggg`   | Locale week year (starts weeks on Sunday — prefer `GGGG`) | 2025     |
+| `WW`     | ISO week                                                  | 01-53    |
+| `W`      | ISO week without a leading zero                           | 1-53     |
 | `ww`     | ISO week                                                  | 01-53    |
 | `[Q]`    | Literal "Q"                                               | Q        |
 | `Q`      | Quarter                                                   | 1-4      |
@@ -122,6 +126,26 @@ filenames; because date-fns `parse` rejects some combinations Moment accepts
 (weekday name + `yyyy`; duplicate month tokens), `parseDateFromFormat` falls back to
 a tolerant regex extractor (`parseDateFromFormatTolerant`) when the direct parse
 fails. See `documentation/history/2026-06-30.md` (issue #42).
+
+**Literal text**: `LITERAL_TEXT` in `date-utils.ts` is the only definition of what is
+text in a format. `convertMomentToDateFns` takes that text out before it converts the
+tokens and puts it back after them; `parseDateFromFormatTolerant` reads it with the same
+pattern.
+
+| In the format      | Read as                                                              |
+| ------------------ | -------------------------------------------------------------------- |
+| `[text]`           | Text, up to the last `]` before the next `[` (as moment)             |
+| `[]`               | Nothing                                                              |
+| `[` without an end | The character `[`                                                    |
+| `'` on its own     | An apostrophe (as moment)                                            |
+| `'text'`           | Text, as date-fns. Not moment: kept for formats that rely on it      |
+| `_`                | Text (it is a word character for `\b` and would hide the next token) |
+
+Known differences from moment, with or without literal text: `gggg` and `gg` are the ISO
+week year, and `w` / `ww` next to a week year are the ISO week; `GG` and `gg` give four
+digits; `a` gives `AM`; `e` gives 1-7; `d` gives the day of the month; `DDD` cannot be
+formatted; month and weekday names are English; a token that touches a letter of another
+token (`YYYYW`) is not converted.
 
 **Default Formats**:
 
