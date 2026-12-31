@@ -88,6 +88,13 @@ Give `2021-W01` and `2027-W01` another name first, until `2021-W52` and `2027-W5
 Rename the rest from the lowest number to the highest. If you made `2024-W01` in the week of
 30 December 2024, and not in January, it becomes `2025-W01`.
 
+### Keep the year in the file name
+
+The views and the done mark read the file name alone, not its folders. With the year only in
+a folder (`YYYY/[W]ww`, `GGGG/[W]WW`), every note counts as a note of this year, and a done
+mark is also written in notes of other years. Put the year in the name too, as in
+`GGGG/GGGG-[W]WW`.
+
 ### Literal text
 
 Put text in square brackets. It stays exactly as you write it, also when its letters
@@ -139,7 +146,8 @@ of 2026 there is nothing to rename, the plugin makes a new note.
 Notes that the plugin made with `YYYY-[W]ww` or `YYYY-[W]w` keep their names, and now show
 in their own week. Before, most notes of 2021, 2022, 2027 and 2028 showed one week late. You
 must do something only when your names hold the ISO week, because you or another plugin made
-them (`2027-W01` for 4 January 2027):
+them (`2027-W01` for 4 January 2027). Such a note now shows in another week: `2027-W01` is
+in the last week of 2027.
 
 1. Change the format to `GGGG-[W]WW` or `GGGG-[W]W`. When the settings come from the Periodic
    Notes plugin, change it there.
