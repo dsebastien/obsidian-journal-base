@@ -108,6 +108,7 @@ function escapeRegex(text: string): string {
 }
 
 const NAME_PATTERN = "[A-Za-z\\u00C0-\\u024F'.]+"
+const ORDINAL_PATTERN = '\\d{1,3}(?:st|nd|rd|th)'
 
 /**
  * Moment tokens we recognise, longest-first so a longer token is matched before
@@ -115,7 +116,7 @@ const NAME_PATTERN = "[A-Za-z\\u00C0-\\u024F'.]+"
  * `DateComponents` field the captured digits feed; `null` means the token is
  * decorative and consumed but discarded (weekday names, timestamps).
  *
- * `E`, `X` and `x` also accept the letter itself: a format such as
+ * `E`, `X`, `x`, `A` and `Z` also accept the letter itself: a format such as
  * `Project X YYYY` (text without brackets) is recognised that way.
  */
 const TOKEN_TABLE: ReadonlyArray<{
@@ -133,6 +134,7 @@ const TOKEN_TABLE: ReadonlyArray<{
     { token: 'MMM', pattern: NAME_PATTERN, capture: 'monthName' },
     { token: 'MM', pattern: '\\d{2}', capture: 'monthIndex' },
     { token: 'DDDD', pattern: '\\d{1,3}', capture: 'dayOfYear' },
+    { token: 'DDDo', pattern: ORDINAL_PATTERN, capture: 'dayOfYear' },
     { token: 'DDD', pattern: '\\d{1,3}', capture: 'dayOfYear' },
     { token: 'DD', pattern: '\\d{2}', capture: 'day' },
     { token: 'dddd', pattern: NAME_PATTERN, capture: null },
@@ -140,6 +142,11 @@ const TOKEN_TABLE: ReadonlyArray<{
     { token: 'dd', pattern: NAME_PATTERN, capture: null },
     { token: 'WW', pattern: '\\d{2}', capture: 'week' },
     { token: 'ww', pattern: '\\d{2}', capture: 'week' },
+    { token: 'Wo', pattern: ORDINAL_PATTERN, capture: 'week' },
+    { token: 'wo', pattern: ORDINAL_PATTERN, capture: 'week' },
+    { token: 'Qo', pattern: ORDINAL_PATTERN, capture: 'quarter' },
+    { token: 'Mo', pattern: ORDINAL_PATTERN, capture: 'monthIndex' },
+    { token: 'Do', pattern: ORDINAL_PATTERN, capture: 'day' },
     { token: 'W', pattern: '\\d{1,2}', capture: 'week' },
     { token: 'w', pattern: '\\d{1,2}', capture: 'week' },
     { token: 'Q', pattern: '\\d', capture: 'quarter' },
@@ -147,7 +154,9 @@ const TOKEN_TABLE: ReadonlyArray<{
     { token: 'D', pattern: '\\d{1,2}', capture: 'day' },
     { token: 'E', pattern: 'E|[1-7]', capture: 'isoWeekday' },
     { token: 'X', pattern: 'X|-?\\d+', capture: null },
-    { token: 'x', pattern: 'x|-?\\d+', capture: null }
+    { token: 'x', pattern: 'x|-?\\d+', capture: null },
+    { token: 'A', pattern: 'A|AM|PM', capture: null },
+    { token: 'Z', pattern: 'Z|[+-]\\d{2}:\\d{2}', capture: null }
 ]
 
 /**

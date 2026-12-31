@@ -401,14 +401,22 @@ describe('date-utils', () => {
             ['2026-W02-3', 'YYYY-[W]WW-E', new Date(2026, 0, 7)],
             // Timestamps are decorative
             ['2026-01-07 at 1767740400', 'YYYY-MM-DD [at] X', new Date(2026, 0, 7)],
-            ['2026-01-07 at 1767740400000', 'YYYY-MM-DD [at] x', new Date(2026, 0, 7)]
+            ['2026-01-07 at 1767740400000', 'YYYY-MM-DD [at] x', new Date(2026, 0, 7)],
+            // The time is decorative (date-fns refuses these formats: `MM` and `MMMM`)
+            ['2026-01-January-07 AM', 'YYYY-MM-MMMM-DD A', new Date(2026, 0, 7)],
+            ['2026-01-January-07 +01:00', 'YYYY-MM-MMMM-DD Z', new Date(2026, 0, 7)],
+            // Ordinals
+            ['2026-01-January 7th', 'YYYY-MM-MMMM Do', new Date(2026, 0, 7)],
+            ['2026-5th-May', 'YYYY-Mo-MMMM', new Date(2026, 4, 1)],
+            ['2026 2nd', 'YYYY Wo', new Date(2026, 0, 5)],
+            ['2026-04-April 2nd', 'YYYY-MM-MMMM Qo', new Date(2026, 3, 1)]
         ])('%s (%s)', (name, format, expected) => {
             expect(parseDateFromFormat(name, format)).toEqual(expected)
         })
 
         test('a letter without brackets is still accepted as text', () => {
             const expected = new Date(2026, 0, 5)
-            for (const text of ['Vitamin E', 'Project X', 'Extra', 'Box']) {
+            for (const text of ['Vitamin E', 'Project X', 'Plan A', 'Extra', 'Box', 'Zen']) {
                 expect(parseDateFromFormat(`${text} 2026-01-05`, `${text} YYYY-MM-DD`)).toEqual(
                     expected
                 )
