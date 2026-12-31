@@ -85,7 +85,8 @@ other weeks from 2020 to 2029 keep their name:
 | The rest of 2021, 2022, 2027, 2028 | One number higher: `2027-W02` | `2027-W01`             |
 
 Give `2021-W01` and `2027-W01` another name first, until `2021-W52` and `2027-W52` are free.
-Rename the rest from the lowest number to the highest.
+Rename the rest from the lowest number to the highest. If you made `2024-W01` in the week of
+30 December 2024, and not in January, it becomes `2025-W01`.
 
 ### Literal text
 
