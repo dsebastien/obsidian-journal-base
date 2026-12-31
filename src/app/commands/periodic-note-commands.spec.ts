@@ -1,6 +1,28 @@
-import { describe, expect, test } from 'bun:test'
+import { afterEach, beforeAll, describe, expect, mock, setSystemTime, test } from 'bun:test'
+import * as obsidian from 'obsidian'
+import { TFile } from 'obsidian'
+import type { JournalBasesPlugin } from '../plugin'
 import type { PeriodicNoteConfig } from '../types'
-import { PERIOD_PHRASES, resolvePeriodNotePath, resolveTargetDate } from './periodic-note-commands'
+import { createDefaultSettings } from '../types'
+import {
+    PERIOD_PHRASES,
+    registerPeriodicNoteCommands,
+    resolvePeriodNotePath,
+    resolveTargetDate
+} from './periodic-note-commands'
+
+const notices: string[] = []
+
+beforeAll(async () => {
+    await mock.module('obsidian', () => ({
+        ...obsidian,
+        Notice: class {
+            constructor(message: string) {
+                notices.push(message)
+            }
+        }
+    }))
+})
 
 describe('periodic-note-commands', () => {
     describe('resolveTargetDate', () => {
@@ -86,6 +108,97 @@ describe('periodic-note-commands', () => {
                     expect(name.toLowerCase()).not.toContain('journal bases')
                 }
             }
+        })
+    })
+
+    // Issue #80: with `YYYY-[W]ww`, the last week of 2029 has the name of the first
+    describe('a week with the name of an earlier week', () => {
+        function setUp(now: Date, format = 'YYYY-[W]ww', path = 'Weekly/2029-W01.md') {
+            setSystemTime(now)
+            notices.length = 0
+            const file = new TFile()
+            file.path = path
+            const openFile = mock(async () => {})
+            const create = mock(() => Promise.resolve(null))
+            const toggleDone = mock(async () => {})
+            const settings = createDefaultSettings()
+            settings.weekly = {
+                enabled: true,
+                folder: 'Weekly',
+                format,
+                template: ''
+            }
+            const commands = new Map<string, () => unknown>()
+            const plugin = Object.assign({} as JournalBasesPlugin, {
+                settings,
+                toggleDone,
+                app: {
+                    vault: {
+                        getFileByPath: (path: string) => (path === file.path ? file : null),
+                        getFolderByPath: () => ({}),
+                        create
+                    },
+                    workspace: { getLeaf: () => ({ openFile }) },
+                    plugins: { enabledPlugins: new Set<string>() }
+                },
+                addCommand: (command: {
+                    id: string
+                    checkCallback: (checking: boolean) => boolean
+                }) => commands.set(command.id, () => command.checkCallback(false))
+            })
+            registerPeriodicNoteCommands(plugin)
+            const run = async (id: string): Promise<void> => {
+                commands.get(id)?.()
+                await new Promise((resolve) => setImmediate(resolve))
+            }
+            return { file, openFile, create, toggleDone, run }
+        }
+
+        afterEach(() => {
+            setSystemTime()
+        })
+
+        test('no command opens, marks or creates the note of the earlier week', async () => {
+            const { openFile, create, toggleDone, run } = setUp(new Date(2030, 0, 2, 9))
+
+            await run('open-current-weekly')
+            await run('toggle-done-current-weekly')
+            expect(openFile).not.toHaveBeenCalled()
+            expect(toggleDone).not.toHaveBeenCalled()
+            expect(create).not.toHaveBeenCalled()
+            expect(notices).toHaveLength(2)
+            expect(notices[0]).toStartWith('No note created: 2029-W01 is the name')
+            expect(notices[1]).toBe('No weekly note for the current period')
+        })
+
+        test('the command for all periods does not say that every note exists', async () => {
+            const { create, run } = setUp(new Date(2030, 0, 2, 9))
+
+            await run('create-all-current-notes')
+            expect(create).not.toHaveBeenCalled()
+            expect(notices).toHaveLength(1)
+            expect(notices[0]).toStartWith('No note created: 2029-W01 is the name')
+        })
+
+        test('a note at a path of its own is opened', async () => {
+            const { file, openFile, run } = setUp(
+                new Date(2030, 0, 2, 9),
+                'YYYY/MM/YYYY-[W]ww',
+                'Weekly/2029/12/2029-W01.md'
+            )
+
+            await run('open-current-weekly')
+            expect(openFile).toHaveBeenCalledWith(file)
+        })
+
+        test('the commands work in the week that owns the name', async () => {
+            const { file, openFile, toggleDone, run } = setUp(new Date(2029, 0, 3, 9))
+
+            await run('open-current-weekly')
+            await run('toggle-done-current-weekly')
+
+            expect(openFile).toHaveBeenCalledWith(file)
+            expect(toggleDone).toHaveBeenCalledWith(new Date(2029, 0, 1), 'weekly', file)
         })
     })
 })

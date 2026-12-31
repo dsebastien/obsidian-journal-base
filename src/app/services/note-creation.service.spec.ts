@@ -920,6 +920,89 @@ describe('NoteCreationService', () => {
     })
 })
 
+// Issue #80: with `YYYY-[W]ww`, the last week of 2029 has the name of the first
+describe('a week with the name of an earlier week', () => {
+    const config: PeriodicNoteConfig = {
+        enabled: true,
+        folder: 'Weekly',
+        format: 'YYYY-[W]ww',
+        template: ''
+    }
+    const lastWeek = new Date(2029, 11, 31)
+    const createService = (app: MockApp): NoteCreationService =>
+        new NoteCreationService(Object.assign({} as App, app))
+
+    beforeEach(() => {
+        mockNotice.mockClear()
+    })
+
+    test('does not return the note of the earlier week', async () => {
+        const app = createMockApp({
+            existingFolders: ['Weekly'],
+            existingFile: { path: 'Weekly/2029-W01.md' }
+        })
+        const service = createService(app)
+
+        expect(await service.createPeriodicNote(lastWeek, config, 'weekly')).toBeNull()
+        expect(app.vault.create).not.toHaveBeenCalled()
+        expect(mockNotice).toHaveBeenCalledTimes(1)
+        expect(mockNotice).toHaveBeenCalledWith(
+            'No note created: 2029-W01 is the name of the note of 1 January 2029. The documentation explains it: "Weeks at the end of a year".',
+            10000
+        )
+    })
+
+    test('makes no note that the views would show in the earlier week', async () => {
+        const app = createMockApp()
+        const service = createService(app)
+
+        // Any day of the week, as every caller may give
+        const sunday = new Date(2030, 0, 6)
+        expect(await service.createPeriodicNote(sunday, config, 'weekly')).toBeNull()
+        expect(app.vault.create).not.toHaveBeenCalled()
+        expect(app.vault.createFolder).not.toHaveBeenCalled()
+    })
+
+    describe('with the month in a folder', () => {
+        const monthConfig = { ...config, format: 'YYYY/MM/YYYY-[W]ww' }
+
+        test('makes no note: the views read the file name alone', async () => {
+            const app = createMockApp()
+            const service = createService(app)
+
+            expect(await service.createPeriodicNote(lastWeek, monthConfig, 'weekly')).toBeNull()
+            expect(app.vault.create).not.toHaveBeenCalled()
+            expect(mockNotice).toHaveBeenCalledWith(
+                expect.stringContaining(': 2029-W01 is the name of the note of 1 January 2029.'),
+                10000
+            )
+        })
+
+        test('returns the note that exists: the path is its own', async () => {
+            const existingFile = { path: 'Weekly/2029/12/2029-W01.md' }
+            const app = createMockApp({ existingFile })
+            const service = createService(app)
+
+            const file = await service.createPeriodicNote(lastWeek, monthConfig, 'weekly')
+            expect(file?.path).toBe(existingFile.path)
+        })
+    })
+
+    test('the earlier week, and a week with a name of its own, get their note', async () => {
+        for (const [date, path] of [
+            [new Date(2029, 0, 1), 'Weekly/2029-W01.md'],
+            [new Date(2026, 11, 28), 'Weekly/2026-W01.md'],
+            [new Date(2030, 0, 7), 'Weekly/2030-W02.md']
+        ] as const) {
+            const app = createMockApp({ existingFolders: ['Weekly'] })
+            const service = createService(app)
+
+            expect(await service.createPeriodicNote(date, config, 'weekly')).not.toBeNull()
+            expect(app.vault.create).toHaveBeenCalledWith(path, '')
+        }
+    })
+})
+
 describe('formats that contain folder segments', () => {
     test('creates the subfolders the format contributes, not just config.folder', async () => {
         // A daily format of GGGG/WW/YYYY-MM-DD puts the note three levels deep.
