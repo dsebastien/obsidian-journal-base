@@ -22,30 +22,32 @@ Each period type (daily, weekly, monthly, quarterly, yearly) has these settings:
 
 Uses Moment.js format tokens:
 
-| Token    | Output                                                    | Example  |
-| -------- | --------------------------------------------------------- | -------- |
-| `YYYY`   | 4-digit year                                              | 2025     |
-| `MM`     | 2-digit month                                             | 01-12    |
-| `MMMM`   | Full month name                                           | January  |
-| `MMM`    | Short month name                                          | Jan      |
-| `M`      | Month without a leading zero                              | 1-12     |
-| `DD`     | 2-digit day                                               | 01-31    |
-| `D`      | Day without a leading zero                                | 1-31     |
-| `dddd`   | Full weekday name                                         | Saturday |
-| `ddd`    | Short weekday name                                        | Sat      |
-| `GGGG`   | ISO week year (the year the ISO week belongs to)          | 2025     |
-| `gggg`   | Locale week year (starts weeks on Sunday — prefer `GGGG`) | 2025     |
-| `WW`     | ISO week                                                  | 01-53    |
-| `W`      | ISO week without a leading zero                           | 1-53     |
-| `ww`     | ISO week next to `GGGG` or `gggg`, else the locale week   | 01-53    |
-| `w`      | The same without a leading zero                           | 1-53     |
-| `[Q]`    | Literal "Q"                                               | Q        |
-| `Q`      | Quarter                                                   | 1-4      |
-| `[text]` | Literal text                                              | text     |
+| Token    | Output                                                      | Example  |
+| -------- | ----------------------------------------------------------- | -------- |
+| `YYYY`   | 4-digit year                                                | 2025     |
+| `MM`     | 2-digit month                                               | 01-12    |
+| `MMMM`   | Full month name                                             | January  |
+| `MMM`    | Short month name                                            | Jan      |
+| `M`      | Month without a leading zero                                | 1-12     |
+| `DD`     | 2-digit day                                                 | 01-31    |
+| `D`      | Day without a leading zero                                  | 1-31     |
+| `dddd`   | Full weekday name                                           | Saturday |
+| `ddd`    | Short weekday name                                          | Sat      |
+| `GGGG`   | ISO week year (the year the ISO week belongs to)            | 2025     |
+| `gggg`   | The same as `GGGG` here. In Moment.js: the locale week year | 2025     |
+| `WW`     | ISO week                                                    | 01-53    |
+| `W`      | ISO week without a leading zero                             | 1-53     |
+| `ww`     | ISO week next to `GGGG` or `gggg`, else the locale week     | 01-53    |
+| `w`      | The same without a leading zero                             | 1-53     |
+| `[Q]`    | Literal "Q"                                                 | Q        |
+| `Q`      | Quarter                                                     | 1-4      |
+| `[text]` | Literal text                                                | text     |
 
 > **Note:** next to `YYYY`, `ww` and `w` count weeks that start on Sunday, and the number
 > can differ from the ISO week: 4 January 2027 gives `2027-W02` for `YYYY-[W]ww` and
 > `2027-W01` for `GGGG-[W]WW`. For weekly notes, use `GGGG` with `WW` or `W`.
+> The same is true for `w` in a format that has text in brackets and a day, such as
+> `gggg/[W]w/YYYY-MM-DD`: there it keeps the numbers of your existing folders.
 
 ### Literal text
 
@@ -61,6 +63,37 @@ are tokens, and every token works next to it:
 
 An apostrophe on its own needs no brackets: `MMM 'YY` gives `Jan '25`. Do not use quotes
 to enclose text, use brackets.
+
+### Notes made with version 2.2.2 or older
+
+Older versions changed some letters of the text in brackets, mostly `Y`, `Do` and `Wo`.
+They also wrote `E` as a day name when the format has text in brackets. The plugin does not
+find these old names any more:
+
+| Format                   | Old name               | Name now               |
+| ------------------------ | ---------------------- | ---------------------- |
+| `[Year] YYYY`            | `year 2025`            | `Year 2025`            |
+| `[Year] YYYY/YYYY-MM-DD` | `year 2025/2025-01-15` | `Year 2025/2025-01-15` |
+| `GGGG [Woche] WW`        | `2025 Ioche 03`        | `2025 Woche 03`        |
+| `GGGG-[W]WW-E`           | `2025-W03-Wed`         | `2025-W03-3`           |
+
+Rename these notes and folders once. If your system refuses a change of only a capital
+letter, use another name in between. Until you rename them, the plugin makes a second note.
+On Windows and macOS, when only a capital letter differs, it makes no note and shows
+"Failed to create note".
+
+`gggg-[W]w` and `GGGG-[W]w` now give the ISO week. These names change, all other weeks from
+2020 to 2029 keep their name:
+
+| Weeks                                 | Old name                       | Name now   |
+| ------------------------------------- | ------------------------------ | ---------- |
+| 2021, 2022, 2027 and 2028             | One number higher: `2027-W2`   | `2027-W1`  |
+| But the last week of 2021 and of 2027 | `2021-W1`                      | `2021-W52` |
+| The last week of 2020 and of 2026     | `2026-W1`, also the first week | `2026-W53` |
+
+Rename the notes of 2021, 2022, 2027 and 2028, the oldest first. In 2021, start with
+`2021-W1`: it is the last week, so give it another name until `2021-W52` is free. For the
+last week of 2020 and of 2026 there is nothing to rename, the plugin makes a new note.
 
 ### Decorative tokens
 
