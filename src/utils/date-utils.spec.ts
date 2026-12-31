@@ -278,8 +278,8 @@ describe('date-utils', () => {
         })
 
         test('a pair of quotes still encloses literal text', () => {
-            // Not moment: date-fns syntax that has always worked here. Notes with
-            // such names exist, so it stays.
+            // Not moment: date-fns syntax that worked here before. Notes made with
+            // it must stay recognised.
             expect(formatDate(monday, "GGGG-'W'WW")).toBe('2026-W02')
             expect(formatDate(monday, "GGGG-'W'W")).toBe('2026-W2')
             expect(formatDate(monday, "'DD' D")).toBe('DD 5')

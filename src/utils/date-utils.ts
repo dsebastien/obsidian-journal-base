@@ -101,9 +101,9 @@ interface DateComponents {
  *
  * - `[text]`. As in moment, the text ends at the last `]` before the next `[`,
  *   it can be empty, and a `[` without an end is an ordinary character.
- * - `'text'`. moment has no such syntax, date-fns does. `gggg-'W'ww` has always
- *   worked here and notes with such names exist, so it stays. The text cannot
- *   hold a `/` or a `[`: each part of a path is read as it is read alone.
+ * - `'text'`. moment has no such syntax, date-fns does. `gggg-'W'ww` worked here
+ *   before, and notes made with it must stay recognised. The text cannot hold a
+ *   `/` or a `[`: each part of a path is read as it is read alone.
  *   Between two brackets (`[a]'b'[c]`) the quotes are part of the text.
  * - `'` on its own, an ordinary character in moment (`MMM 'YY`).
  * - `_`: a word character for `\b`, so it would hide the token next to it.
