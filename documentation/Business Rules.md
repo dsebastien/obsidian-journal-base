@@ -159,6 +159,8 @@ A periodic note must be recognized as "existing" whenever its filename matches t
 
 `parseDateFromFormat` first attempts the direct date-fns parse; on failure it falls back to a tolerant regex extractor (`parseDateFromFormatTolerant`) that reads the determinant components and reconstructs the date, rejecting out-of-range values (no silent rollover). Detection and creation must stay consistent: a file the Create button finds must also be detected as existing in the views.
 
+Literal text in a format (`[text]`, a lone apostrophe, `_`) is NEVER converted, and it NEVER changes how the tokens around it are read. Creation and detection MUST use the same definition of literal text (`LITERAL_TEXT` in `date-utils.ts`). Rationale: issue #69, `GGGG-[W]W` could not be created and `[Year] YYYY` gave `year 2026`.
+
 ---
 
 ## Frontmatter Collapse
