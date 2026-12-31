@@ -95,12 +95,27 @@ interface DateComponents {
 }
 
 /**
- * Literal text of a moment format: `[text]`. As in moment, the text ends at the
- * last `]` before the next `[`, it can be empty, and a `[` without an end is an
- * ordinary character.
+ * Everything in a format that is text and not a token. The formatter and the
+ * tolerant parser share this pattern, so that they read a format the same way.
+ *
+ * - `[text]`. As in moment, the text ends at the last `]` before the next `[`,
+ *   it can be empty, and a `[` without an end is an ordinary character.
+ * - `'text'`. moment has no such syntax, date-fns does. `gggg-'W'ww` has always
+ *   worked here and notes with such names exist, so it stays. The text cannot
+ *   hold a `/` or a `[`: each part of a path is read as it is read alone.
+ * - `'` on its own, an ordinary character in moment (`MMM 'YY`).
  */
-const BRACKETED_TEXT = '\\[([^[]*)\\]'
-const BRACKETED_TEXT_AT_START = new RegExp(`^${BRACKETED_TEXT}`)
+const LITERAL_TEXT = `\\[([^[]*)\\]|''|'(?:''|[^'[/])+'|'`
+const LITERAL_TEXT_ANYWHERE = new RegExp(LITERAL_TEXT, 'g')
+const LITERAL_TEXT_AT_START = new RegExp(`^(?:${LITERAL_TEXT})`)
+
+/** The text that a match of `LITERAL_TEXT` stands for. */
+function readLiteralText(match: string, bracketed: string | undefined): string {
+    if (bracketed !== undefined) {
+        return bracketed
+    }
+    return match.length > 2 ? match.slice(1, -1).replace(/''/g, "'") : "'"
+}
 
 const ESCAPE_REGEX_CHARS = /[.*+?^${}()|[\]\\]/g
 function escapeRegex(text: string): string {
@@ -173,10 +188,9 @@ export function parseDateFromFormatTolerant(filename: string, formatStr: string)
     while (index < formatStr.length) {
         const rest = formatStr.slice(index)
 
-        // Bracketed literal: [text] → literal text
-        const literal = BRACKETED_TEXT_AT_START.exec(rest)
+        const literal = LITERAL_TEXT_AT_START.exec(rest)
         if (literal) {
-            regexSource += escapeRegex(literal[1] ?? '')
+            regexSource += escapeRegex(readLiteralText(literal[0], literal[1]))
             index += literal[0].length
             continue
         }
@@ -324,24 +338,33 @@ export function formatDate(date: Date, formatStr: string): string {
 }
 
 /**
+ * Write literal text in date-fns syntax. `''` is an apostrophe inside quotes and
+ * outside them; text of apostrophes alone gets no quotes, which would add one.
+ */
+function quoteLiteralText(text: string): string {
+    const escaped = text.replace(/'/g, "''")
+    return /[^']/.test(text) ? `'${escaped}'` : escaped
+}
+
+/**
  * Convert moment.js format string to date-fns format string
  * Moment.js and date-fns use different format tokens
  * Reference: https://momentjs.com/docs/#/displaying/format/
  * Reference: https://github.com/date-fns/date-fns/issues/2991
  */
 export function convertMomentToDateFns(momentFormat: string): string {
-    // A single-letter token (W, w, D, A, Z, X, x, e, E) is converted only in a
-    // format that has no literal text: with a quote anywhere in the format,
-    // every such token is left as it is. This is what the former pattern did
-    // (a lookbehind and a lookahead that refused any quote before or after the
-    // token), written without a lookbehind: iOS before 16.4 cannot parse one,
-    // and the plugin would not load there.
-    const replaceLoneToken = (text: string, token: RegExp, replacement: string): string =>
-        text.includes("'") ? text : text.replace(token, replacement)
-
-    // First, escape literal text in brackets [text] → 'text'
-    // Must be done first before other replacements
-    let result = momentFormat.replace(/\[([^\]]+)\]/g, "'$1'")
+    // Take the literal text out first and put it back last: no conversion below
+    // may change it, and it must not stop the conversion of a token next to it.
+    // A quote marks each place. It is free (the text took every quote with it)
+    // and it is no word character, so `\b` finds the token beside it.
+    const literals: string[] = []
+    let result = momentFormat.replace(
+        LITERAL_TEXT_ANYWHERE,
+        (match: string, bracketed: string | undefined) => {
+            literals.push(readLiteralText(match, bracketed))
+            return "'"
+        }
+    )
 
     // Day of week tokens (lowercase d in moment = day of week)
     // Must be done BEFORE day of month (D) conversion to avoid conflicts.
@@ -373,14 +396,14 @@ export function convertMomentToDateFns(momentFormat: string): string {
     // ISO week number (WW, W in moment = II, I in date-fns)
     result = result.replace(/WW/g, 'II') // ISO week, 2-digit
     result = result.replace(/Wo/g, 'Io') // ISO week with ordinal
-    result = replaceLoneToken(result, /\bW\b/g, 'I') // ISO week, single digit (not in quotes)
+    result = result.replace(/\bW\b/g, 'I') // ISO week, single digit
 
     // Local week number (ww, w in moment)
     // When used with ISO week year (RRRR), use ISO week (II)
     if (result.includes('RRRR') || result.includes('RR')) {
         result = result.replace(/ww/g, 'II') // ISO week, 2-digit
         result = result.replace(/wo/g, 'Io') // ISO week with ordinal
-        result = replaceLoneToken(result, /\bw\b/g, 'I') // ISO week, single digit
+        result = result.replace(/\bw\b/g, 'I') // ISO week, single digit
     }
     // If no ISO week year context, ww stays as ww (local week in date-fns)
 
@@ -392,7 +415,7 @@ export function convertMomentToDateFns(momentFormat: string): string {
     result = result.replace(/DDD/g, '##DOY##') // Day of year → placeholder
     result = result.replace(/DD/g, 'dd') // Day of month, 2-digit
     result = result.replace(/Do/g, 'do') // Day of month with ordinal
-    result = replaceLoneToken(result, /\bD\b/g, 'd') // Day of month (not in quotes)
+    result = result.replace(/\bD\b/g, 'd') // Day of month
 
     // Replace placeholders with date-fns tokens
     result = result.replace(/##DOY3##/g, 'DDD') // Day of year, 3-digit padded
@@ -416,21 +439,24 @@ export function convertMomentToDateFns(momentFormat: string): string {
     // Fractional seconds (S, SS, SSS are the same in both)
 
     // AM/PM tokens
-    result = replaceLoneToken(result, /\bA\b/g, 'a') // AM/PM uppercase → a in date-fns
+    result = result.replace(/\bA\b/g, 'a') // AM/PM uppercase → a in date-fns
 
     // Timezone tokens
     result = result.replace(/ZZ/g, 'xx') // +0000 format
-    result = replaceLoneToken(result, /\bZ\b/g, 'xxx') // +00:00 format
+    result = result.replace(/\bZ\b/g, 'xxx') // +00:00 format
 
     // Unix timestamps
-    result = replaceLoneToken(result, /\bX\b/g, 't') // Unix seconds
-    result = replaceLoneToken(result, /\bx\b/g, 'T') // Unix milliseconds
+    result = result.replace(/\bX\b/g, 't') // Unix seconds
+    result = result.replace(/\bx\b/g, 'T') // Unix milliseconds
 
     // Day of week (numeric)
-    result = replaceLoneToken(result, /\be\b/g, 'c') // Day of week (0-6) locale
-    result = replaceLoneToken(result, /\bE\b/g, 'i') // ISO day of week (1-7)
+    result = result.replace(/\be\b/g, 'c') // Day of week (0-6) locale
+    result = result.replace(/\bE\b/g, 'i') // ISO day of week (1-7)
 
-    return result
+    // Neighbours become one literal: date-fns reads `'a''b'` as `a'b`.
+    return result.replace(/'+/g, (marks) =>
+        quoteLiteralText(literals.splice(0, marks.length).join(''))
+    )
 }
 
 /**
