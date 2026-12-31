@@ -33,7 +33,8 @@ Creates a note for the given date. Uses Templater if configured, otherwise creat
 3. Check if file exists (return existing if so)
 4. Ensure folder structure exists
 5. Apply template via Templater OR create empty file
-6. Show notice on success/failure
+6. Show notice on success/failure. A folder or note that cannot be created gives a notice
+   with the reason and returns `null`: the promise does not reject
 
 #### openPeriodicNote
 
