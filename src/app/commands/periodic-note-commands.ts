@@ -1,10 +1,11 @@
-import { Notice } from 'obsidian'
+import { Notice, type TFile } from 'obsidian'
 import type { JournalBasesPlugin } from '../plugin'
 import type { PeriodType, PeriodicNoteConfig } from '../types'
 import { PERIOD_TYPES } from '../types'
 import { NoteCreationService } from '../services/note-creation.service'
 import { getEnabledPeriodTypes } from '../../utils/periodic-note-utils'
 import {
+    findEarlierPeriodWithSameName,
     formatDate,
     getStartOfPeriod,
     getNextPeriod,
@@ -70,6 +71,21 @@ export function resolvePeriodNotePath(
 }
 
 /**
+ * Find the existing note of a period. A note whose name belongs to an earlier period
+ * (see `findEarlierPeriodWithSameName`) is not the note of this one.
+ */
+function findPeriodNote(
+    plugin: JournalBasesPlugin,
+    config: PeriodicNoteConfig,
+    date: Date,
+    periodType: PeriodType
+): TFile | null {
+    const start = getStartOfPeriod(date, periodType)
+    if (findEarlierPeriodWithSameName(start, config.format)) return null
+    return plugin.app.vault.getFileByPath(resolvePeriodNotePath(config, start, periodType))
+}
+
+/**
  * Open the periodic note for the target date, creating it if it doesn't exist.
  * Opens in the active leaf, falling back to a new tab.
  */
@@ -81,10 +97,9 @@ async function openOrCreatePeriodNote(
 ): Promise<void> {
     const config = plugin.settings[periodType]
     const date = resolveTargetDate(periodType, offset, new Date())
-    const path = resolvePeriodNotePath(config, date, periodType)
 
     // Reuse the existing note silently; only notify when we actually create one.
-    const existing = plugin.app.vault.getFileByPath(path)
+    const existing = findPeriodNote(plugin, config, date, periodType)
     if (existing) {
         await service.openPeriodicNote(existing, false)
         return
@@ -106,9 +121,8 @@ async function toggleDoneForCurrent(
 ): Promise<void> {
     const config = plugin.settings[periodType]
     const date = resolveTargetDate(periodType, 'current', new Date())
-    const path = resolvePeriodNotePath(config, date, periodType)
 
-    const file = plugin.app.vault.getFileByPath(path)
+    const file = findPeriodNote(plugin, config, date, periodType)
     if (!file) {
         new Notice(`No ${PERIOD_LABEL[periodType]} note for the current period`)
         return
@@ -127,17 +141,21 @@ async function createAllCurrentNotes(
 ): Promise<void> {
     const enabled = getEnabledPeriodTypes(plugin.settings)
     let created = 0
+    let hasFailed = false
 
     for (const periodType of enabled) {
         const config = plugin.settings[periodType]
         const date = resolveTargetDate(periodType, 'current', new Date())
-        const path = resolvePeriodNotePath(config, date, periodType)
 
-        if (plugin.app.vault.getFileByPath(path)) continue
+        if (findPeriodNote(plugin, config, date, periodType)) continue
 
         const file = await service.createPeriodicNote(date, config, periodType)
         if (file) created++
+        else hasFailed = true
     }
+
+    // The service has shown the reason
+    if (created === 0 && hasFailed) return
 
     new Notice(
         created === 0

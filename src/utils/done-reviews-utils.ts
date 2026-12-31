@@ -3,6 +3,7 @@ import type { App } from 'obsidian'
 import type { PeriodType, PluginSettings } from '../app/types'
 import { PERIOD_TYPES } from '../app/types'
 import {
+    findEarlierPeriodWithSameName,
     formatDateAsFilename,
     getStartOfPeriod,
     getEndOfPeriod,
@@ -112,7 +113,8 @@ function findNotesInPeriod(
 
 /**
  * Check if a periodic note is marked as done by reading its frontmatter.
- * Returns false if the note doesn't exist.
+ * Returns false if the note doesn't exist, or belongs to an earlier period with the same
+ * name (see `findEarlierPeriodWithSameName`).
  */
 export function isPeriodDone(
     app: App,
@@ -120,6 +122,8 @@ export function isPeriodDone(
     periodType: PeriodType,
     settings: PluginSettings
 ): boolean {
+    if (findEarlierPeriodWithSameName(date, settings[periodType].format)) return false
+
     const path = getPeriodicNotePath(date, periodType, settings)
     const file = app.vault.getAbstractFileByPath(path)
 

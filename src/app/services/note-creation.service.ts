@@ -1,7 +1,13 @@
 import { App, TFile, Notice } from 'obsidian'
 import type { PeriodicNoteConfig, PeriodType } from '../types'
 import { PluginIntegrationService } from './plugin-integration.service'
-import { formatDate, getStartOfPeriod } from '../../utils/date-utils'
+import {
+    findEarlierPeriodWithSameName,
+    formatDate,
+    formatDateAsFilename,
+    getStartOfPeriod
+} from '../../utils/date-utils'
+import { getFilenameFormat } from '../../utils/periodic-note-utils'
 import { log } from '../../utils/log'
 
 export class NoteCreationService {
@@ -14,6 +20,9 @@ export class NoteCreationService {
     /**
      * Create a periodic note for the given date
      * Uses Templater if configured, otherwise creates empty file
+     *
+     * Returns null, with a notice, when the name belongs to an earlier period: neither
+     * the note of that period nor a new note would be the note of this one.
      */
     async createPeriodicNote(
         date: Date,
@@ -29,11 +38,26 @@ export class NoteCreationService {
         const folder = config.folder.replace(/\/+$/, '')
         const filePath = folder ? `${folder}/${formattedPath}.md` : `${formattedPath}.md`
 
-        // Check if file already exists
-        const existingFile = this.app.vault.getFileByPath(filePath)
+        // Check if file already exists, and is not the note of an earlier period
+        const ownerOfPath = findEarlierPeriodWithSameName(normalizedDate, config.format)
+        const existingFile = ownerOfPath ? null : this.app.vault.getFileByPath(filePath)
         if (existingFile) {
             new Notice(`Note already exists: ${formattedPath}`)
             return existingFile
+        }
+
+        // The views read the file name alone: with the month in a folder, they would
+        // show a new note in the earlier period.
+        const ownerOfName =
+            ownerOfPath ??
+            findEarlierPeriodWithSameName(normalizedDate, getFilenameFormat(config.format))
+        if (ownerOfName) {
+            const name = formatDateAsFilename(normalizedDate, config.format)
+            new Notice(
+                `No note created: ${name} is the name of the note of ${formatDate(ownerOfName, 'D MMMM YYYY')}. The documentation explains it: "Weeks at the end of a year".`,
+                10000
+            )
+            return null
         }
 
         // Ensure folder exists. Derived from the resolved path, not from

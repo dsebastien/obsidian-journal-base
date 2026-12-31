@@ -364,7 +364,7 @@ function buildDateFromComponents(components: DateComponents): Date | null {
  *
  * The year is the year of the day and not of the week: 28 December 2026 is in week 1 of
  * 2027, and its name is `2026-W01`. When two dates have the name (`2029-W01` is 1 January
- * and 31 December 2029), it is read as the first.
+ * and 31 December 2029), it is read as the first, see `findEarlierPeriodWithSameName`.
  */
 function buildDateFromLocaleWeek(
     year: number,
@@ -545,6 +545,28 @@ export function replaceLocaleWeekByIsoWeek(formatStr: string): string {
     return formatStr.replace(new RegExp(`${LITERAL_TEXT}|w`, 'g'), (match) =>
         match === 'w' ? 'W' : match
     )
+}
+
+/**
+ * The earlier period of the same year that has the same name, if there is one.
+ *
+ * A calendar year with the locale week gives one name to the first and to the last week
+ * of 2018, 2024, 2029 and 2035: `2029-W01` is 1 January and 31 December. The name is read
+ * as the first of the two. The later one has no name of its own: its note cannot be
+ * told from the other, so it must not be opened, created or marked.
+ *
+ * @param date - The start of the period
+ * @param formatStr - The whole format to compare paths, its last part to compare file names
+ */
+export function findEarlierPeriodWithSameName(date: Date, formatStr: string): Date | null {
+    // Only the last days of December are in week 1 a second time. A format without a year
+    // uses the same notes every year: that is what it asks for.
+    if (dateFnsGetMonth(date) !== 11 || !hasYearWithLocaleWeek(formatStr)) return null
+
+    // The same weekday in the first seven days of the year
+    const firstDay = startOfYear(date)
+    const earlier = addDays(firstDay, (date.getDay() - firstDay.getDay() + 7) % 7)
+    return formatDate(earlier, formatStr) === formatDate(date, formatStr) ? earlier : null
 }
 
 /**

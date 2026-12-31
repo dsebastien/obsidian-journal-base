@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import {
     convertMomentToDateFns,
+    findEarlierPeriodWithSameName,
     formatDate,
     formatDateAsFilename,
     formatFilenameWithSuffix,
@@ -599,6 +600,40 @@ describe('date-utils', () => {
             expect(parseDateFromFormat('2027-01-05 W02', 'YYYY-MM-DD [W]ww')).toEqual(
                 new Date(2027, 0, 5)
             )
+        })
+    })
+
+    // Issue #80: `2029-W01` is the name of the first and of the last week of 2029
+    describe('findEarlierPeriodWithSameName', () => {
+        test.each([
+            ['YYYY-[W]ww', new Date(2029, 11, 31), new Date(2029, 0, 1)],
+            ['YYYY-[W]w', new Date(2024, 11, 30), new Date(2024, 0, 1)],
+            ['YYYY/[W]ww', new Date(2029, 11, 31), new Date(2029, 0, 1)],
+            ['YYYY-[W]ww-E', new Date(2026, 11, 31), new Date(2026, 0, 1)]
+        ])('%s: %p has the name of %p', (format, date, earlier) => {
+            expect(formatDate(date, format)).toBe(formatDate(earlier, format))
+            expect(findEarlierPeriodWithSameName(date, format)).toEqual(earlier)
+        })
+
+        test.each([
+            // The first of the two keeps its name
+            ['YYYY-[W]ww', new Date(2029, 0, 1)],
+            // The first week of 2026 is `2025-W01`
+            ['YYYY-[W]ww', new Date(2026, 11, 28)],
+            ['YYYY-[W]ww', new Date(2029, 11, 24)],
+            ['YYYY-MM-[W]ww', new Date(2029, 11, 31)],
+            ['YYYY/MM/YYYY-[W]ww', new Date(2029, 11, 31)],
+            // A week year, or no year at all: the same note every year is what was asked for
+            ['gggg-[W]ww', new Date(2029, 11, 31)],
+            ['gggg/YYYY-[W]ww', new Date(2029, 11, 31)],
+            ['[W]ww', new Date(2029, 11, 31)],
+            // Text is no token
+            ['YYYY [w]', new Date(2029, 11, 31)],
+            // The ISO week next to a calendar year has the same limit, and is left as it is
+            ['YYYY-[W]WW', new Date(2029, 11, 31)],
+            ['YYYY-MM-DD', new Date(2029, 11, 31)]
+        ])('%s: %p has a name of its own', (format, date) => {
+            expect(findEarlierPeriodWithSameName(date, format)).toBeNull()
         })
     })
 

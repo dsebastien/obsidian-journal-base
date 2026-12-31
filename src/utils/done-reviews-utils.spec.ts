@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { TFile, type App } from 'obsidian'
 import { createDefaultSettings, type PluginSettings } from '../app/types'
-import { markPeriodWithCascade } from './done-reviews-utils'
+import { isPeriodDone, markPeriodWithCascade } from './done-reviews-utils'
 
 function mockFile(path: string): TFile {
     const file = new TFile()
@@ -16,13 +16,19 @@ function weeklySettings(format: string): PluginSettings {
     return settings
 }
 
-/** A vault that records which notes are written. */
+/** A vault where every note is done, that records which notes are written. */
 function mockApp(paths: string[]): { app: App; written: string[] } {
     const files = paths.map(mockFile)
     const written: string[] = []
     const app = Object.assign({} as App, {
         vault: {
-            getMarkdownFiles: () => files
+            getMarkdownFiles: () => files,
+            getAbstractFileByPath: (path: string) => files.find((f) => f.path === path) ?? null
+        },
+        metadataCache: {
+            getFileCache: () => ({
+                frontmatter: { [createDefaultSettings().donePropertyName]: true }
+            })
         },
         fileManager: {
             processFrontMatter: (file: TFile) => {
@@ -49,5 +55,11 @@ describe('done state of weekly notes named by a calendar year and the locale wee
         const isoSettings = weeklySettings('gggg/YYYY-[W]ww')
         await markPeriodWithCascade(app, new Date(2027, 0, 4), 'weekly', isoSettings, true)
         expect(written).toEqual(['Weekly/2027/2027-W01.md'])
+    })
+
+    test('the last week of 2029 does not take the state of the first', () => {
+        const { app } = mockApp(['Weekly/2029-W01.md'])
+        expect(isPeriodDone(app, new Date(2029, 0, 1), 'weekly', settings)).toBe(true)
+        expect(isPeriodDone(app, new Date(2029, 11, 31), 'weekly', settings)).toBe(false)
     })
 })
