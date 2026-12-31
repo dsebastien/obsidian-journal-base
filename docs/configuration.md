@@ -45,10 +45,47 @@ Uses Moment.js format tokens:
 
 > **Note:** next to `YYYY`, `ww` and `w` count weeks that start on Sunday, and the number
 > can differ from the ISO week: 4 January 2027 gives `2027-W02` for `YYYY-[W]ww` and
-> `2027-W01` for `GGGG-[W]WW`. For weekly notes, use `GGGG` with `WW` or `W`.
+> `2027-W01` for `GGGG-[W]WW`. The views read the names the same way. For weekly notes,
+> use `GGGG` with `WW` or `W`.
 > The same is true for `w` in a format that has text in brackets and a day or a weekday,
 > such as `gggg/[W]w/YYYY-MM-DD` or `gggg/[W]w/dddd`: there it keeps the numbers of your
 > existing folders.
+
+### Weeks at the end of a year
+
+In the name of a weekly note, `YYYY` is the year of its Monday. This is not always the
+year that the week belongs to:
+
+| Week of          | `YYYY-[W]ww` | `GGGG-[W]WW` |
+| ---------------- | ------------ | ------------ |
+| 29 December 2025 | `2025-W01`   | `2026-W01`   |
+| 28 December 2026 | `2026-W01`   | `2026-W53`   |
+| 4 January 2027   | `2027-W02`   | `2027-W01`   |
+| 1 January 2029   | `2029-W01`   | `2029-W01`   |
+| 31 December 2029 | `2029-W01`   | `2030-W01`   |
+
+With `GGGG`, each week has its own name. With `YYYY-[W]ww` or `YYYY-[W]w`, the first and the
+last week of 2029 have the same name. The same happens in 2018, 2024 and 2035. The views
+show this note in the first week, and the plugin makes no note for the last week: it shows
+a notice.
+
+`YYYY` with `WW` or `W` is not safe either. In these four years, the commands and the
+**Create** button open the note of the first week. The note of the last week of 2019, 2025,
+2030 and 2031 shows in the first week of that year: `2025-W01`, made for 29 December 2025,
+shows in the week of 30 December 2024.
+
+To change from `YYYY-[W]ww` to `GGGG-[W]WW`, rename these notes, from top to bottom. All
+other weeks from 2020 to 2029 keep their name:
+
+| Weeks                              | Name with `YYYY-[W]ww`        | Name with `GGGG-[W]WW` |
+| ---------------------------------- | ----------------------------- | ---------------------- |
+| The last week of 2020 and of 2026  | `2026-W01`                    | `2026-W53`             |
+| The last week of 2019 and of 2025  | `2025-W01`                    | `2026-W01`             |
+| The last week of 2021 and of 2027  | `2027-W01`                    | `2027-W52`             |
+| The rest of 2021, 2022, 2027, 2028 | One number higher: `2027-W02` | `2027-W01`             |
+
+Give `2021-W01` and `2027-W01` another name first, until `2021-W52` and `2027-W52` are free.
+Rename the rest from the lowest number to the highest.
 
 ### Literal text
 
@@ -97,6 +134,16 @@ Rename the notes of 2021, 2022, 2027 and 2028, the oldest first. In 2021, start 
 `2021-W1`: it is the last week, so give it another name until `2021-W52` is free. Do the
 same with `2027-W1` when you rename after 26 December 2027. For the last week of 2020 and
 of 2026 there is nothing to rename, the plugin makes a new note.
+
+Notes that the plugin made with `YYYY-[W]ww` or `YYYY-[W]w` keep their names, and now show
+in their own week. Before, most notes of 2021, 2022, 2027 and 2028 showed one week late. You
+must do something only when your names hold the ISO week, because you or another plugin made
+them (`2027-W01` for 4 January 2027):
+
+1. Change the format to `GGGG-[W]WW` or `GGGG-[W]W`. When the settings come from the Periodic
+   Notes plugin, change it there.
+2. Rename the notes of the last days of a year that have the old year: `2025-W01` for
+   29 December 2025 becomes `2026-W01`.
 
 ### Decorative tokens
 

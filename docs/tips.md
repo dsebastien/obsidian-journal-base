@@ -125,6 +125,9 @@ Journal Bases uses ISO 8601 week numbering:
 - Week 1 is the week containing January 4th
 - A week belongs to the year containing most of its days
 
+A format with `YYYY` and `ww` uses other weeks. See
+[Weeks at the end of a year](configuration.md#weeks-at-the-end-of-a-year).
+
 ### Performance Issues
 
 - Disable period types you don't use
