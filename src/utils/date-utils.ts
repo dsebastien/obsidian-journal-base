@@ -104,16 +104,19 @@ interface DateComponents {
  * - `'text'`. moment has no such syntax, date-fns does. `gggg-'W'ww` has always
  *   worked here and notes with such names exist, so it stays. The text cannot
  *   hold a `/` or a `[`: each part of a path is read as it is read alone.
+ *   Between two brackets (`[a]'b'[c]`) the quotes are part of the text.
  * - `'` on its own, an ordinary character in moment (`MMM 'YY`).
  * - `_`: a word character for `\b`, so it would hide the token next to it.
  */
-const LITERAL_TEXT = `\\[([^[]*)\\]|''|'(?:''|[^'[/])+'|'|_`
+const LITERAL_TEXT = `\\[[^[]*\\](?:'(?:''|[^'[/])*'(?=\\[))?|''|'(?:''|[^'[/])+'|'|_`
 const LITERAL_TEXT_ANYWHERE = new RegExp(LITERAL_TEXT, 'g')
 const LITERAL_TEXT_AT_START = new RegExp(`^(?:${LITERAL_TEXT})`)
 
 /** The text that a match of `LITERAL_TEXT` stands for. */
-function readLiteralText(match: string, bracketed: string | undefined): string {
-    return bracketed ?? match.replace(/^'(.+)'$/, '$1').replace(/''/g, "'")
+function readLiteralText(match: string): string {
+    return match.startsWith('[')
+        ? match.replace(/^\[([^[]*)\]/, '$1')
+        : match.replace(/^'(.+)'$/, '$1').replace(/''/g, "'")
 }
 
 const ESCAPE_REGEX_CHARS = /[.*+?^${}()|[\]\\]/g
@@ -190,7 +193,7 @@ export function parseDateFromFormatTolerant(filename: string, formatStr: string)
 
         const literal = LITERAL_TEXT_AT_START.exec(rest)
         if (literal) {
-            regexSource += escapeRegex(readLiteralText(literal[0], literal[1]))
+            regexSource += escapeRegex(readLiteralText(literal[0]))
             index += literal[0].length
             continue
         }
@@ -363,13 +366,10 @@ export function convertMomentToDateFns(momentFormat: string): string {
     // A quote marks each place. It is free (the text took every quote with it)
     // and it is no word character, so `\b` finds the token beside it.
     const literals: string[] = []
-    let result = momentFormat.replace(
-        LITERAL_TEXT_ANYWHERE,
-        (match: string, bracketed: string | undefined) => {
-            literals.push(readLiteralText(match, bracketed))
-            return "'"
-        }
-    )
+    let result = momentFormat.replace(LITERAL_TEXT_ANYWHERE, (match) => {
+        literals.push(readLiteralText(match))
+        return "'"
+    })
 
     // Day of week tokens (lowercase d in moment = day of week)
     // Must be done BEFORE day of month (D) conversion to avoid conflicts.
