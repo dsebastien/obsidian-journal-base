@@ -417,7 +417,13 @@ export function convertMomentToDateFns(momentFormat: string): string {
     if (result.includes('RRRR') || result.includes('RR')) {
         result = result.replace(/ww/g, 'II') // ISO week, 2-digit
         result = result.replace(/wo/g, 'Io') // ISO week with ordinal
-        result = result.replace(/\bw\b/g, 'I') // ISO week, single digit
+        // With text and a day in the format (`gggg/[W]w/YYYY-MM-DD`), `w` has always
+        // been the locale week. The day says which note it is, so the number is only a
+        // part of the path. Another number would give each Sunday a second note.
+        const isPathOfDay = result.includes('D') && /\[[^\]]+\]|'|_w|w_/.test(momentFormat)
+        if (!isPathOfDay) {
+            result = result.replace(/\bw\b/g, 'I') // ISO week, single digit
+        }
     }
     // If no ISO week year context, ww stays as ww (local week in date-fns)
 

@@ -287,6 +287,18 @@ describe('date-utils', () => {
             expect(formatDate(monday, "YYYY''MM")).toBe("2026'01")
         })
 
+        test('`w` beside a week year keeps the path of a daily note in a week folder', () => {
+            // Sunday 1 November 2026: ISO week 44, locale week 45. These paths were
+            // made before issue #69: another number gives the day a second note.
+            const sunday = new Date(2026, 10, 1)
+            expect(formatDate(sunday, 'gggg/[W]w/YYYY-MM-DD')).toBe('2026/W45/2026-11-01')
+            expect(formatDate(sunday, 'gggg/[W]w/YYYY_MM_DD')).toBe('2026/W45/2026_11_01')
+            expect(formatDate(sunday, 'gggg_w/YYYY-MM-DD')).toBe('2026_45/2026-11-01')
+            // Without text it was the ISO week, and it stays the ISO week
+            expect(formatDate(sunday, 'gggg/w/YYYY-MM-DD')).toBe('2026/44/2026-11-01')
+            expect(formatDate(sunday, 'gggg/w/YYYY_MM_DD')).toBe('2026/44/2026_11_01')
+        })
+
         test('an apostrophe in one folder does not pair with one in the next', () => {
             expect(formatDate(monday, "'YY/MMM 'YY")).toBe("'26/Jan '26")
         })
