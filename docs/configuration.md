@@ -37,10 +37,15 @@ Uses Moment.js format tokens:
 | `gggg`   | Locale week year (starts weeks on Sunday — prefer `GGGG`) | 2025     |
 | `WW`     | ISO week                                                  | 01-53    |
 | `W`      | ISO week without a leading zero                           | 1-53     |
-| `ww`     | ISO week                                                  | 01-53    |
+| `ww`     | ISO week next to `GGGG` or `gggg`, else the locale week   | 01-53    |
+| `w`      | The same without a leading zero                           | 1-53     |
 | `[Q]`    | Literal "Q"                                               | Q        |
 | `Q`      | Quarter                                                   | 1-4      |
 | `[text]` | Literal text                                              | text     |
+
+> **Note:** next to `YYYY`, `ww` and `w` count weeks that start on Sunday, and the number
+> can differ from the ISO week: 4 January 2027 gives `2027-W02` for `YYYY-[W]ww` and
+> `2027-W01` for `GGGG-[W]WW`. For weekly notes, use `GGGG` with `WW` or `W`.
 
 ### Literal text
 

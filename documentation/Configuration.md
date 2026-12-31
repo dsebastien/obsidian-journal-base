@@ -114,7 +114,8 @@ Uses Moment.js format tokens. Common patterns:
 | `gggg`   | Locale week year (starts weeks on Sunday — prefer `GGGG`) | 2025     |
 | `WW`     | ISO week                                                  | 01-53    |
 | `W`      | ISO week without a leading zero                           | 1-53     |
-| `ww`     | ISO week                                                  | 01-53    |
+| `ww`     | ISO week next to `GGGG` or `gggg`, else the locale week   | 01-53    |
+| `w`      | The same without a leading zero                           | 1-53     |
 | `[Q]`    | Literal "Q"                                               | Q        |
 | `Q`      | Quarter                                                   | 1-4      |
 | `[text]` | Literal text                                              | text     |
