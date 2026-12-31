@@ -483,6 +483,8 @@ describe('date-utils', () => {
             // ISO weekday: decorative after a full date, the day after a week
             ['2026-01-07 day 3', 'YYYY-MM-DD [day] E', new Date(2026, 0, 7)],
             ['2026-W02-3', 'YYYY-[W]WW-E', new Date(2026, 0, 7)],
+            // Locale weekday: decorative after a full date
+            ['2026-01-07 day 3', 'YYYY-MM-DD [day] e', new Date(2026, 0, 7)],
             // Timestamps are decorative
             ['2026-01-07 at 1767740400', 'YYYY-MM-DD [at] X', new Date(2026, 0, 7)],
             ['2026-01-07 at 1767740400000', 'YYYY-MM-DD [at] x', new Date(2026, 0, 7)],
@@ -498,9 +500,22 @@ describe('date-utils', () => {
             expect(parseDateFromFormat(name, format)).toEqual(expected)
         })
 
+        test('a week with a locale weekday is refused, not read as its Monday', () => {
+            // `e` is 0-6 in moment and 1-7 here: which day it means is not known
+            expect(parseDateFromFormat('2026-W02-3', 'GGGG-[W]WW-e')).toBeNull()
+        })
+
         test('a letter without brackets is still accepted as text', () => {
             const expected = new Date(2026, 0, 5)
-            for (const text of ['Vitamin E', 'Project X', 'Plan A', 'Extra', 'Box', 'Zen']) {
+            for (const text of [
+                'Vitamin E',
+                'Project X',
+                'Plan A',
+                'Extra',
+                'Box',
+                'Zen',
+                'Note'
+            ]) {
                 expect(parseDateFromFormat(`${text} 2026-01-05`, `${text} YYYY-MM-DD`)).toEqual(
                     expected
                 )

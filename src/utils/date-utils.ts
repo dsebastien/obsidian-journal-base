@@ -92,6 +92,7 @@ interface DateComponents {
     quarter?: number
     dayOfYear?: number
     isoWeekday?: number
+    localeWeekday?: number
 }
 
 /**
@@ -131,7 +132,7 @@ const ORDINAL_PATTERN = '\\d{1,3}(?:st|nd|rd|th)'
  * `DateComponents` field the captured digits feed; `null` means the token is
  * decorative and consumed but discarded (weekday names, timestamps).
  *
- * `E`, `X`, `x`, `A` and `Z` also accept the letter itself: a format such as
+ * `E`, `e`, `X`, `x`, `A` and `Z` also accept the letter itself: a format such as
  * `Project X YYYY` (text without brackets) is recognised that way.
  */
 const TOKEN_TABLE: ReadonlyArray<{
@@ -168,6 +169,7 @@ const TOKEN_TABLE: ReadonlyArray<{
     { token: 'M', pattern: '\\d{1,2}', capture: 'monthIndex' },
     { token: 'D', pattern: '\\d{1,2}', capture: 'day' },
     { token: 'E', pattern: 'E|[1-7]', capture: 'isoWeekday' },
+    { token: 'e', pattern: 'e|[0-7]', capture: 'localeWeekday' },
     { token: 'X', pattern: 'X|-?\\d+', capture: null },
     { token: 'x', pattern: 'x|-?\\d+', capture: null },
     { token: 'A', pattern: 'A|AM|PM', capture: null },
@@ -271,7 +273,8 @@ export function parseDateFromFormatTolerant(filename: string, formatStr: string)
 }
 
 function buildDateFromComponents(components: DateComponents): Date | null {
-    const { year, weekYear, monthIndex, day, week, quarter, dayOfYear, isoWeekday } = components
+    const { year, weekYear, monthIndex, day, week, quarter, dayOfYear } = components
+    const { isoWeekday, localeWeekday } = components
 
     // Full year-month-day (covers daily and any format with a concrete day).
     if (year !== undefined && monthIndex !== undefined && day !== undefined) {
@@ -291,6 +294,10 @@ function buildDateFromComponents(components: DateComponents): Date | null {
     // ISO week (weekly notes, or a day of that week when the format has `E`).
     // Reconstruct via date-fns to reuse its week math.
     if (week !== undefined && (weekYear !== undefined || year !== undefined)) {
+        // `e` is 0-6 in moment and 1-7 here: refuse rather than guess the day.
+        if (localeWeekday !== undefined) {
+            return null
+        }
         const isoYear = weekYear ?? year
         const date = parse(`${isoYear}-${String(week).padStart(2, '0')}`, 'RRRR-II', new Date())
         return isValid(date) ? addDays(date, (isoWeekday ?? 1) - 1) : null
