@@ -119,7 +119,7 @@ describe('periodic-note-commands', () => {
             const file = new TFile()
             file.path = path
             const openFile = mock(async () => {})
-            const create = mock(() => Promise.resolve(null))
+            const create = mock(() => Promise.resolve(new TFile()))
             const toggleDone = mock(async () => {})
             const settings = createDefaultSettings()
             settings.weekly = {
@@ -151,7 +151,7 @@ describe('periodic-note-commands', () => {
                 commands.get(id)?.()
                 await new Promise((resolve) => setImmediate(resolve))
             }
-            return { file, openFile, create, toggleDone, run }
+            return { settings, file, openFile, create, toggleDone, run }
         }
 
         afterEach(() => {
@@ -178,6 +178,17 @@ describe('periodic-note-commands', () => {
             expect(create).not.toHaveBeenCalled()
             expect(notices).toHaveLength(1)
             expect(notices[0]).toStartWith('No note created: 2029-W01 is the name')
+        })
+
+        test('the command for all periods still counts the notes that it made', async () => {
+            const { settings, create, run } = setUp(new Date(2030, 0, 2, 9))
+            settings.yearly = { enabled: true, folder: 'Yearly', format: 'YYYY', template: '' }
+
+            await run('create-all-current-notes')
+            expect(create).toHaveBeenCalledTimes(1)
+            expect(create).toHaveBeenCalledWith('Yearly/2030.md', '')
+            expect(notices).toHaveLength(3)
+            expect(notices[2]).toBe('Created 1 note for the current period')
         })
 
         test('a note at a path of its own is opened', async () => {
