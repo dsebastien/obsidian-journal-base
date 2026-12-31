@@ -104,6 +104,8 @@ Weekly notes use ISO week numbering:
 - ISO week year can differ from calendar year at boundaries
 - Example: 2025-12-31 is in ISO week 1 of 2026
 
+Exception, for names only: a calendar year next to `ww`, `w` or `wo` (`YYYY-[W]ww`) is written with the locale week (starts on Sunday, week 1 holds January 1). Such a name MUST be read as it is written: the week of the Monday that has this calendar year and this locale week (`2026-W01` is the week of 28 December 2026). The names of existing notes do not change. Rationale: issue #80, `2027-W02` was read as the ISO week and showed one week late.
+
 ---
 
 ## Settings Sync
@@ -130,7 +132,7 @@ The "Create" button in Periodic Notes and Periodic Review views:
 
 - Creates notes in the folder configured for that specific period type (daily/weekly/monthly/quarterly/yearly)
 - Each period type uses its own `folder` setting from plugin configuration
-- If the note already exists at the target path, returns the existing file without overwriting
+- If the note already exists at the target path, returns the existing file without overwriting (not when the name belongs to an earlier period, see below)
 
 ### File Path Construction
 
@@ -150,6 +152,12 @@ Missing folders are created recursively before file creation.
 ### Duplicate Prevention
 
 If file already exists at target path, return existing file (no overwrite). A notice is shown to inform the user.
+
+### Two Weeks with One Name
+
+With a calendar year and the locale week, the first and the last week of 2018, 2024, 2029 and 2035 have one name (`2029-W01`). It belongs to the first. For the last week, the commands and the Create button MUST NOT open or mark that note, and MUST NOT create one: they show a notice, and `isPeriodDone` is false (`findEarlierPeriodWithSameName` in `date-utils.ts`). With the month in a folder (`YYYY/MM/YYYY-[W]ww`) the paths differ: an existing note is opened, but none is created, because the views read the file name alone.
+
+Not covered: `YYYY-[W]WW` opens the note of the first week in these years, and the views read the last week of 2019, 2025, 2030 and 2031 as the first week of that year.
 
 ---
 

@@ -144,7 +144,8 @@ pattern.
 
 Known differences from moment, with or without literal text: `gggg` and `gg` are the ISO
 week year, and `w` / `ww` next to a week year are the ISO week (not `w` in a format with
-text and a day or a weekday, `gggg/[W]w/YYYY-MM-DD`: paths of existing notes); `GG` and `gg` give four
+text and a day or a weekday, `gggg/[W]w/YYYY-MM-DD`: paths of existing notes; next to a calendar
+year they are the locale week, written and read, see Business Rules); `GG` and `gg` give four
 digits; `a` gives `AM`; `e` gives 1-7; `d` gives the day of the month; `DDD` cannot be
 formatted; month and weekday names are English; a token that touches a letter of another
 token (`YYYYW`) is not converted.
