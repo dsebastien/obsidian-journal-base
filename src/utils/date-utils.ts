@@ -105,17 +105,15 @@ interface DateComponents {
  *   worked here and notes with such names exist, so it stays. The text cannot
  *   hold a `/` or a `[`: each part of a path is read as it is read alone.
  * - `'` on its own, an ordinary character in moment (`MMM 'YY`).
+ * - `_`: a word character for `\b`, so it would hide the token next to it.
  */
-const LITERAL_TEXT = `\\[([^[]*)\\]|''|'(?:''|[^'[/])+'|'`
+const LITERAL_TEXT = `\\[([^[]*)\\]|''|'(?:''|[^'[/])+'|'|_`
 const LITERAL_TEXT_ANYWHERE = new RegExp(LITERAL_TEXT, 'g')
 const LITERAL_TEXT_AT_START = new RegExp(`^(?:${LITERAL_TEXT})`)
 
 /** The text that a match of `LITERAL_TEXT` stands for. */
 function readLiteralText(match: string, bracketed: string | undefined): string {
-    if (bracketed !== undefined) {
-        return bracketed
-    }
-    return match.length > 2 ? match.slice(1, -1).replace(/''/g, "'") : "'"
+    return bracketed ?? match.replace(/^'(.+)'$/, '$1').replace(/''/g, "'")
 }
 
 const ESCAPE_REGEX_CHARS = /[.*+?^${}()|[\]\\]/g

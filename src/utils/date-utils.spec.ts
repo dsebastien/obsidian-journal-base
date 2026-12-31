@@ -250,6 +250,10 @@ describe('date-utils', () => {
             ['D[.]M[.]YYYY', '5.1.2026'],
             ['GGGG-[W]WW-E', '2026-W02-1'],
             ['YYYY-MM-DD [at] h A', '2026-01-05 at 12 AM'],
+            // `_` is text too
+            ['YYYY_M_D', '2026_1_5'],
+            ['GGGG_[W]_W', '2026_W_2'],
+            ["YY-'_A", "26-'_AM"],
             // Letters of the literal text that are also tokens
             ['[Year] YYYY', 'Year 2026'],
             ['GGGG [Woche] WW', '2026 Woche 02'],
@@ -452,6 +456,7 @@ describe('date-utils', () => {
             // 2027 starts in ISO week 53 of 2026: `w` must be the ISO week too
             ['GGGG-[W]w', 'weekly', new Date(2027, 0, 4)],
             ['gggg-[W]w', 'weekly', new Date(2027, 0, 4)],
+            ['GGGG_w', 'weekly', new Date(2027, 0, 4)],
             ['YYYY-[W]W', 'weekly', new Date(2026, 0, 5)],
             ['D[.]M[.]YYYY', 'daily', new Date(2026, 0, 5)],
             ['[Day] D MMMM YYYY dddd', 'daily', new Date(2026, 0, 5)],
