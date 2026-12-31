@@ -857,6 +857,7 @@ describe('NoteCreationService', () => {
             const tests: Array<{ periodType: PeriodType; folder: string; format: string }> = [
                 { periodType: 'daily', folder: 'Journal/Daily', format: 'YYYY-MM-DD' },
                 { periodType: 'weekly', folder: 'Journal/Weekly', format: 'gggg-[W]ww' },
+                { periodType: 'weekly', folder: 'Journal/Weeks', format: 'GGGG-[W]W' },
                 { periodType: 'monthly', folder: 'Journal/Monthly', format: 'YYYY-MM' },
                 { periodType: 'quarterly', folder: 'Journal/Quarterly', format: 'YYYY-[Q]Q' },
                 { periodType: 'yearly', folder: 'Journal/Yearly', format: 'YYYY' }
