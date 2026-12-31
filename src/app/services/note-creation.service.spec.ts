@@ -963,6 +963,17 @@ describe('a week with the name of an earlier week', () => {
         expect(app.vault.createFolder).not.toHaveBeenCalled()
     })
 
+    test('makes no note at the path of the earlier week, with the year in a folder', async () => {
+        const app = createMockApp()
+        const service = createService(app)
+        const format = 'YYYY/[W]ww'
+
+        expect(
+            await service.createPeriodicNote(lastWeek, { ...config, format }, 'weekly')
+        ).toBeNull()
+        expect(app.vault.create).not.toHaveBeenCalled()
+    })
+
     describe('with the month in a folder', () => {
         const monthConfig = { ...config, format: 'YYYY/MM/YYYY-[W]ww' }
 
