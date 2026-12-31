@@ -41,39 +41,43 @@ export class NoteCreationService {
         // vault.create throws.
         const lastSlash = filePath.lastIndexOf('/')
         const folderPath = lastSlash === -1 ? '' : filePath.slice(0, lastSlash)
-        await this.ensureFolderExists(folderPath)
 
-        // Create with template if configured
-        if (config.template && this.integrationService.isTemplaterEnabled()) {
-            // Templater joins the folder and filename it is given. folderPath already
-            // holds the subfolders the format contributed, so hand it the base name
-            // only -- passing the whole formatted path duplicates that hierarchy.
-            const lastSlashInFormattedPath = formattedPath.lastIndexOf('/')
-            const baseFilename =
-                lastSlashInFormattedPath === -1
-                    ? formattedPath
-                    : formattedPath.slice(lastSlashInFormattedPath + 1)
-
-            const file = await this.integrationService.createFileFromTemplate(
-                config.template,
-                folderPath,
-                baseFilename
-            )
-            if (file) {
-                new Notice(`Created: ${formattedPath}`)
-                return file
-            }
-            // Fall through to create empty file if template fails
-        }
-
-        // Create empty file (fallback or no template configured)
         try {
+            // Rejects too: on Windows and macOS a folder can exist under a name that
+            // differs only in case, which the lookup by path does not find.
+            await this.ensureFolderExists(folderPath)
+
+            // Create with template if configured
+            if (config.template && this.integrationService.isTemplaterEnabled()) {
+                // Templater joins the folder and filename it is given. folderPath already
+                // holds the subfolders the format contributed, so hand it the base name
+                // only -- passing the whole formatted path duplicates that hierarchy.
+                const lastSlashInFormattedPath = formattedPath.lastIndexOf('/')
+                const baseFilename =
+                    lastSlashInFormattedPath === -1
+                        ? formattedPath
+                        : formattedPath.slice(lastSlashInFormattedPath + 1)
+
+                const file = await this.integrationService.createFileFromTemplate(
+                    config.template,
+                    folderPath,
+                    baseFilename
+                )
+                if (file) {
+                    new Notice(`Created: ${formattedPath}`)
+                    return file
+                }
+                // Fall through to create empty file if template fails
+            }
+
+            // Create empty file (fallback or no template configured)
             const file = await this.app.vault.create(filePath, '')
             new Notice(`Created: ${formattedPath}`)
             return file
         } catch (error) {
             log('Failed to create periodic note:', 'error', error)
-            new Notice(`Failed to create note: ${formattedPath}`, 5000)
+            const reason = error instanceof Error && error.message ? `. ${error.message}` : ''
+            new Notice(`Failed to create note: ${formattedPath}${reason}`, 5000)
             return null
         }
     }
