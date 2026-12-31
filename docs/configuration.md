@@ -46,8 +46,9 @@ Uses Moment.js format tokens:
 > **Note:** next to `YYYY`, `ww` and `w` count weeks that start on Sunday, and the number
 > can differ from the ISO week: 4 January 2027 gives `2027-W02` for `YYYY-[W]ww` and
 > `2027-W01` for `GGGG-[W]WW`. For weekly notes, use `GGGG` with `WW` or `W`.
-> The same is true for `w` in a format that has text in brackets and a day, such as
-> `gggg/[W]w/YYYY-MM-DD`: there it keeps the numbers of your existing folders.
+> The same is true for `w` in a format that has text in brackets and a day or a weekday,
+> such as `gggg/[W]w/YYYY-MM-DD` or `gggg/[W]w/dddd`: there it keeps the numbers of your
+> existing folders.
 
 ### Literal text
 
@@ -82,8 +83,9 @@ letter, use another name in between. Until you rename them, the plugin makes a s
 On Windows and macOS, when only a capital letter differs, it makes no note and shows
 "Failed to create note".
 
-`gggg-[W]w` and `GGGG-[W]w` now give the ISO week. These names change, all other weeks from
-2020 to 2029 keep their name:
+Weekly formats with one `w` next to `gggg` or `GGGG` and text in brackets or `_`, such as
+`gggg-[W]w` or `[Week] w, gggg`, now give the ISO week. These names change, all other weeks
+from 2020 to 2029 keep their name:
 
 | Weeks                                 | Old name                       | Name now   |
 | ------------------------------------- | ------------------------------ | ---------- |
@@ -92,8 +94,9 @@ On Windows and macOS, when only a capital letter differs, it makes no note and s
 | The last week of 2020 and of 2026     | `2026-W1`, also the first week | `2026-W53` |
 
 Rename the notes of 2021, 2022, 2027 and 2028, the oldest first. In 2021, start with
-`2021-W1`: it is the last week, so give it another name until `2021-W52` is free. For the
-last week of 2020 and of 2026 there is nothing to rename, the plugin makes a new note.
+`2021-W1`: it is the last week, so give it another name until `2021-W52` is free. Do the
+same with `2027-W1` when you rename after 26 December 2027. For the last week of 2020 and
+of 2026 there is nothing to rename, the plugin makes a new note.
 
 ### Decorative tokens
 

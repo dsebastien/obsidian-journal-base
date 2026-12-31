@@ -294,6 +294,10 @@ describe('date-utils', () => {
             expect(formatDate(sunday, 'gggg/[W]w/YYYY-MM-DD')).toBe('2026/W45/2026-11-01')
             expect(formatDate(sunday, 'gggg/[W]w/YYYY_MM_DD')).toBe('2026/W45/2026_11_01')
             expect(formatDate(sunday, 'gggg_w/YYYY-MM-DD')).toBe('2026_45/2026-11-01')
+            // A weekday name is a day too
+            expect(formatDate(sunday, 'gggg/[W]w/dddd')).toBe('2026/W45/Sunday')
+            expect(formatDate(sunday, 'gggg/[W]w/ddd')).toBe('2026/W45/Sun')
+            expect(formatDate(sunday, 'gggg-[W]w-dd')).toBe('2026-W45-Su')
             // Without text it was the ISO week, and it stays the ISO week
             expect(formatDate(sunday, 'gggg/w/YYYY-MM-DD')).toBe('2026/44/2026-11-01')
             expect(formatDate(sunday, 'gggg/w/YYYY_MM_DD')).toBe('2026/44/2026_11_01')
