@@ -132,7 +132,7 @@ The "Create" button in Periodic Notes and Periodic Review views:
 
 - Creates notes in the folder configured for that specific period type (daily/weekly/monthly/quarterly/yearly)
 - Each period type uses its own `folder` setting from plugin configuration
-- If the note already exists at the target path, returns the existing file without overwriting (not when the name belongs to an earlier period, see below)
+- If the note already exists at the target path, returns the existing file without overwriting (not when an earlier period has the same path, see below)
 
 ### File Path Construction
 
