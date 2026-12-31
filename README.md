@@ -245,16 +245,16 @@ immediately, with no reload. Turn it back off once you are done.
 
 Uses Moment.js format tokens:
 
-| Token    | Output        | Example |
-| -------- | ------------- | ------- |
-| `YYYY`   | 4-digit year  | 2025    |
-| `MM`     | 2-digit month | 01-12   |
-| `DD`     | 2-digit day   | 01-31   |
-| `gggg`   | ISO week year | 2025    |
-| `ww`     | ISO week      | 01-53   |
-| `[Q]`    | Literal "Q"   | Q       |
-| `Q`      | Quarter       | 1-4     |
-| `[text]` | Literal text  | text    |
+| Token    | Output                  | Example |
+| -------- | ----------------------- | ------- |
+| `YYYY`   | 4-digit year            | 2025    |
+| `MM`     | 2-digit month           | 01-12   |
+| `DD`     | 2-digit day             | 01-31   |
+| `gggg`   | ISO week year           | 2025    |
+| `ww`     | ISO week next to `gggg` | 01-53   |
+| `[Q]`    | Literal "Q"             | Q       |
+| `Q`      | Quarter                 | 1-4     |
+| `[text]` | Literal text            | text    |
 
 **Default formats**:
 
