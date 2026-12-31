@@ -263,6 +263,7 @@ describe('date-utils', () => {
             // Apostrophes
             ["[Seb's] D", "Seb's 5"],
             ["MMM 'YY", "Jan '26"],
+            ["MMM 'YY [o'clock]", "Jan '26 o'clock"],
             ["[']YY", "'26"],
             ["['']YY", "''26"],
             ["['tis] D [o']", "'tis 5 o'"],
@@ -283,6 +284,7 @@ describe('date-utils', () => {
             expect(formatDate(monday, "GGGG-'W'WW")).toBe('2026-W02')
             expect(formatDate(monday, "GGGG-'W'W")).toBe('2026-W2')
             expect(formatDate(monday, "'DD' D")).toBe('DD 5')
+            expect(formatDate(monday, "YYYY''MM")).toBe("2026'01")
         })
 
         test('an apostrophe in one folder does not pair with one in the next', () => {
@@ -501,6 +503,8 @@ describe('date-utils', () => {
             ['2026-01-January 7th', 'YYYY-MM-MMMM Do', new Date(2026, 0, 7)],
             ['2026-5th-May', 'YYYY-Mo-MMMM', new Date(2026, 4, 1)],
             ['2026 2nd', 'YYYY Wo', new Date(2026, 0, 5)],
+            ['2026 2nd', 'YYYY wo', new Date(2026, 0, 5)],
+            ['2026 7th day 3', 'YYYY DDDo [day] E', new Date(2026, 0, 7)],
             ['2026-04-April 2nd', 'YYYY-MM-MMMM Qo', new Date(2026, 3, 1)]
         ])('%s (%s)', (name, format, expected) => {
             expect(parseDateFromFormat(name, format)).toEqual(expected)
