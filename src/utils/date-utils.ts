@@ -91,7 +91,16 @@ interface DateComponents {
     week?: number
     quarter?: number
     dayOfYear?: number
+    isoWeekday?: number
 }
+
+/**
+ * Literal text of a moment format: `[text]`. As in moment, the text ends at the
+ * last `]` before the next `[`, it can be empty, and a `[` without an end is an
+ * ordinary character.
+ */
+const BRACKETED_TEXT = '\\[([^[]*)\\]'
+const BRACKETED_TEXT_AT_START = new RegExp(`^${BRACKETED_TEXT}`)
 
 const ESCAPE_REGEX_CHARS = /[.*+?^${}()|[\]\\]/g
 function escapeRegex(text: string): string {
@@ -104,7 +113,10 @@ const NAME_PATTERN = "[A-Za-z\\u00C0-\\u024F'.]+"
  * Moment tokens we recognise, longest-first so a longer token is matched before
  * its own prefix (e.g. `MMMM` before `MM` before `M`). `capture` names the
  * `DateComponents` field the captured digits feed; `null` means the token is
- * decorative and consumed but discarded (weekday names).
+ * decorative and consumed but discarded (weekday names, timestamps).
+ *
+ * `E`, `X` and `x` also accept the letter itself: a format such as
+ * `Project X YYYY` (text without brackets) is recognised that way.
  */
 const TOKEN_TABLE: ReadonlyArray<{
     token: string
@@ -132,7 +144,10 @@ const TOKEN_TABLE: ReadonlyArray<{
     { token: 'w', pattern: '\\d{1,2}', capture: 'week' },
     { token: 'Q', pattern: '\\d', capture: 'quarter' },
     { token: 'M', pattern: '\\d{1,2}', capture: 'monthIndex' },
-    { token: 'D', pattern: '\\d{1,2}', capture: 'day' }
+    { token: 'D', pattern: '\\d{1,2}', capture: 'day' },
+    { token: 'E', pattern: 'E|[1-7]', capture: 'isoWeekday' },
+    { token: 'X', pattern: 'X|-?\\d+', capture: null },
+    { token: 'x', pattern: 'x|-?\\d+', capture: null }
 ]
 
 /**
@@ -147,17 +162,16 @@ export function parseDateFromFormatTolerant(filename: string, formatStr: string)
 
     let index = 0
     while (index < formatStr.length) {
+        const rest = formatStr.slice(index)
+
         // Bracketed literal: [text] → literal text
-        if (formatStr[index] === '[') {
-            const end = formatStr.indexOf(']', index)
-            if (end !== -1) {
-                regexSource += escapeRegex(formatStr.slice(index + 1, end))
-                index = end + 1
-                continue
-            }
+        const literal = BRACKETED_TEXT_AT_START.exec(rest)
+        if (literal) {
+            regexSource += escapeRegex(literal[1] ?? '')
+            index += literal[0].length
+            continue
         }
 
-        const rest = formatStr.slice(index)
         const entry = TOKEN_TABLE.find(({ token }) => rest.startsWith(token))
         if (entry) {
             if (entry.capture === null) {
@@ -234,7 +248,7 @@ export function parseDateFromFormatTolerant(filename: string, formatStr: string)
 }
 
 function buildDateFromComponents(components: DateComponents): Date | null {
-    const { year, weekYear, monthIndex, day, week, quarter, dayOfYear } = components
+    const { year, weekYear, monthIndex, day, week, quarter, dayOfYear, isoWeekday } = components
 
     // Full year-month-day (covers daily and any format with a concrete day).
     if (year !== undefined && monthIndex !== undefined && day !== undefined) {
@@ -251,11 +265,12 @@ function buildDateFromComponents(components: DateComponents): Date | null {
         return null
     }
 
-    // ISO week (weekly notes). Reconstruct via date-fns to reuse its week math.
+    // ISO week (weekly notes, or a day of that week when the format has `E`).
+    // Reconstruct via date-fns to reuse its week math.
     if (week !== undefined && (weekYear !== undefined || year !== undefined)) {
         const isoYear = weekYear ?? year
         const date = parse(`${isoYear}-${String(week).padStart(2, '0')}`, 'RRRR-II', new Date())
-        return isValid(date) ? date : null
+        return isValid(date) ? addDays(date, (isoWeekday ?? 1) - 1) : null
     }
 
     // Quarter.

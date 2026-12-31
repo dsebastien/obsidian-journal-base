@@ -389,6 +389,33 @@ describe('date-utils', () => {
         })
     })
 
+    // Issue #69: the tolerant parser reads a format as moment does.
+    describe('tolerant parsing of moment names', () => {
+        test.each([
+            // The literal text ends at the last `]` before the next `[`
+            ['a]b 2026-05-May', '[a]b] YYYY-MM-MMMM', new Date(2026, 4, 1)],
+            ['[Q 2026-2-04', '[[Q] YYYY-Q-MM', new Date(2026, 3, 1)],
+            ['202605-May', 'YYYY[]MM-MMMM', new Date(2026, 4, 1)],
+            // ISO weekday: decorative after a full date, the day after a week
+            ['2026-01-07 day 3', 'YYYY-MM-DD [day] E', new Date(2026, 0, 7)],
+            ['2026-W02-3', 'YYYY-[W]WW-E', new Date(2026, 0, 7)],
+            // Timestamps are decorative
+            ['2026-01-07 at 1767740400', 'YYYY-MM-DD [at] X', new Date(2026, 0, 7)],
+            ['2026-01-07 at 1767740400000', 'YYYY-MM-DD [at] x', new Date(2026, 0, 7)]
+        ])('%s (%s)', (name, format, expected) => {
+            expect(parseDateFromFormat(name, format)).toEqual(expected)
+        })
+
+        test('a letter without brackets is still accepted as text', () => {
+            const expected = new Date(2026, 0, 5)
+            for (const text of ['Vitamin E', 'Project X', 'Extra', 'Box']) {
+                expect(parseDateFromFormat(`${text} 2026-01-05`, `${text} YYYY-MM-DD`)).toEqual(
+                    expected
+                )
+            }
+        })
+    })
+
     describe('formatDateAsFilename', () => {
         test('extracts filename from daily format with path', () => {
             const date = new Date(2024, 0, 15) // January 15, 2024
