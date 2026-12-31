@@ -32,10 +32,19 @@ describe('date-utils', () => {
             expect(convertMomentToDateFns('E')).toBe('i')
         })
 
-        test('leaves a single-letter token as it is when the format has literal text', () => {
-            expect(convertMomentToDateFns('GGGG-[W]W')).toBe("RRRR-'W'W")
-            expect(convertMomentToDateFns('[Day] D')).toBe("'Day' D")
-            // Longer tokens are still converted
+        // Issue #69. Literal text anywhere in the format used to leave every
+        // single-letter token as it was, and date-fns refused `W`, `D`, `A` and `Z`.
+        test('converts a single-letter token in a format with literal text', () => {
+            expect(convertMomentToDateFns('GGGG-[W]W')).toBe("RRRR-'W'I")
+            expect(convertMomentToDateFns('gggg-[W]w')).toBe("RRRR-'W'I")
+            expect(convertMomentToDateFns('[Week] w')).toBe("'Week' w")
+            expect(convertMomentToDateFns('[Day] D')).toBe("'Day' d")
+            expect(convertMomentToDateFns('[at] h A')).toBe("'at' h a")
+            expect(convertMomentToDateFns('[t] Z')).toBe("'t' xxx")
+            expect(convertMomentToDateFns('[t] X')).toBe("'t' t")
+            expect(convertMomentToDateFns('[t] x')).toBe("'t' T")
+            expect(convertMomentToDateFns('[t] e')).toBe("'t' c")
+            expect(convertMomentToDateFns('[t] E')).toBe("'t' i")
             expect(convertMomentToDateFns('YYYY-[W]WW')).toBe("yyyy-'W'II")
         })
 
@@ -229,6 +238,53 @@ describe('date-utils', () => {
         })
     })
 
+    // Issue #69. The expected names are the output of moment for the same format.
+    describe('literal text in a format', () => {
+        const monday = new Date(2026, 0, 5) // ISO week 2
+
+        test.each([
+            // A single-letter token next to literal text
+            ['GGGG-[W]W', '2026-W2'],
+            ['[W]W', 'W2'],
+            ['[Day] D', 'Day 5'],
+            ['D[.]M[.]YYYY', '5.1.2026'],
+            ['GGGG-[W]WW-E', '2026-W02-1'],
+            ['YYYY-MM-DD [at] h A', '2026-01-05 at 12 AM'],
+            // Letters of the literal text that are also tokens
+            ['[Year] YYYY', 'Year 2026'],
+            ['GGGG [Woche] WW', '2026 Woche 02'],
+            ['[Add DD gg ww ZZ] GGGG', 'Add DD gg ww ZZ 2026'],
+            // Text that looks like a week year does not make `w` an ISO week
+            ['[RR] w', 'RR 2'],
+            // Apostrophes
+            ["[Seb's] D", "Seb's 5"],
+            ["MMM 'YY", "Jan '26"],
+            ["[']YY", "'26"],
+            ["['']YY", "''26"],
+            ["['tis] D [o']", "'tis 5 o'"],
+            // Brackets: empty, side by side, with no end, one inside the other
+            ['YYYY[]MM', '202601'],
+            ['[a][b] D', 'ab 5'],
+            ['D [', '5 ['],
+            ['[[b] D', '[b 5'],
+            ['[a]b] D', 'a]b 5']
+        ])('%s gives %s', (format, expected) => {
+            expect(formatDate(monday, format)).toBe(expected)
+        })
+
+        test('a pair of quotes still encloses literal text', () => {
+            // Not moment: date-fns syntax that has always worked here. Notes with
+            // such names exist, so it stays.
+            expect(formatDate(monday, "GGGG-'W'WW")).toBe('2026-W02')
+            expect(formatDate(monday, "GGGG-'W'W")).toBe('2026-W2')
+            expect(formatDate(monday, "'DD' D")).toBe('DD 5')
+        })
+
+        test('an apostrophe in one folder does not pair with one in the next', () => {
+            expect(formatDate(monday, "'YY/MMM 'YY")).toBe("'26/Jan '26")
+        })
+    })
+
     describe('parseDateFromFormat', () => {
         test('parses daily format', () => {
             const result = parseDateFromFormat('2024-01-15', 'YYYY-MM-DD')
@@ -386,6 +442,34 @@ describe('date-utils', () => {
             test('returns null when filename does not match the format shape', () => {
                 expect(parseDateFromFormat('totally-unrelated', 'YYYY-MM-DD-dddd')).toBeNull()
             })
+        })
+    })
+
+    // Issue #69: detection must accept every name that note creation gives.
+    describe('names with literal text are recognised', () => {
+        test.each([
+            ['GGGG-[W]W', 'weekly', new Date(2026, 0, 5)],
+            // 2027 starts in ISO week 53 of 2026: `w` must be the ISO week too
+            ['GGGG-[W]w', 'weekly', new Date(2027, 0, 4)],
+            ['gggg-[W]w', 'weekly', new Date(2027, 0, 4)],
+            ['YYYY-[W]W', 'weekly', new Date(2026, 0, 5)],
+            ['D[.]M[.]YYYY', 'daily', new Date(2026, 0, 5)],
+            ['[Day] D MMMM YYYY dddd', 'daily', new Date(2026, 0, 5)],
+            ['GGGG-[W]WW-E', 'daily', new Date(2026, 0, 7)],
+            ['YYYY-[W]WW-E', 'daily', new Date(2026, 0, 7)],
+            ['YYYY-MM-DD [day] E', 'daily', new Date(2026, 0, 7)],
+            ['YYYY-MM-DD [at] X', 'daily', new Date(2026, 0, 7)],
+            ['YYYY-MM-DD [at] x', 'daily', new Date(2026, 0, 7)],
+            ["[Seb's] YYYY-MM-MMMM", 'monthly', new Date(2026, 4, 1)],
+            ["MMM 'YY", 'monthly', new Date(2026, 4, 1)],
+            ["YYYY-'W'WW", 'weekly', new Date(2026, 0, 5)],
+            ['[a]b] YYYY-MM-MMMM', 'monthly', new Date(2026, 4, 1)],
+            ['[[Q] YYYY-Q-MM', 'quarterly', new Date(2026, 3, 1)],
+            ['[Year] YYYY', 'yearly', new Date(2026, 0, 1)]
+        ] as const)('%s (%s)', (format, periodType, date) => {
+            const parsed = parseDateFromFormat(formatDate(date, format), format)
+            expect(parsed).not.toBeNull()
+            expect(getStartOfPeriod(parsed!, periodType)).toEqual(date)
         })
     })
 
