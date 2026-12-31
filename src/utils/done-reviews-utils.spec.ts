@@ -1,0 +1,53 @@
+import { describe, expect, test } from 'bun:test'
+import { TFile, type App } from 'obsidian'
+import { createDefaultSettings, type PluginSettings } from '../app/types'
+import { markPeriodWithCascade } from './done-reviews-utils'
+
+function mockFile(path: string): TFile {
+    const file = new TFile()
+    file.path = path
+    file.basename = path.split('/').pop()?.replace(/\.md$/, '') ?? ''
+    return file
+}
+
+function weeklySettings(format: string): PluginSettings {
+    const settings = createDefaultSettings()
+    settings.weekly = { enabled: true, folder: 'Weekly', format, template: '' }
+    return settings
+}
+
+/** A vault that records which notes are written. */
+function mockApp(paths: string[]): { app: App; written: string[] } {
+    const files = paths.map(mockFile)
+    const written: string[] = []
+    const app = Object.assign({} as App, {
+        vault: {
+            getMarkdownFiles: () => files
+        },
+        fileManager: {
+            processFrontMatter: (file: TFile) => {
+                written.push(file.path)
+                return Promise.resolve()
+            }
+        }
+    })
+    return { app, written }
+}
+
+// Issue #80
+describe('done state of weekly notes named by a calendar year and the locale week', () => {
+    const settings = weeklySettings('YYYY-[W]ww')
+
+    test('marks the note of the week, not of the week before', async () => {
+        const { app, written } = mockApp(['Weekly/2027-W01.md', 'Weekly/2027-W02.md'])
+        await markPeriodWithCascade(app, new Date(2027, 0, 4), 'weekly', settings, true)
+        expect(written).toEqual(['Weekly/2027-W02.md'])
+    })
+
+    test('reads the week as the ISO week when a folder holds the week year', async () => {
+        const { app, written } = mockApp(['Weekly/2027/2027-W01.md', 'Weekly/2027/2027-W02.md'])
+        const isoSettings = weeklySettings('gggg/YYYY-[W]ww')
+        await markPeriodWithCascade(app, new Date(2027, 0, 4), 'weekly', isoSettings, true)
+        expect(written).toEqual(['Weekly/2027/2027-W01.md'])
+    })
+})

@@ -1,16 +1,25 @@
 import type { TFile, BasesEntry } from 'obsidian'
 import type { PluginSettings, PeriodType, PeriodicNoteConfig } from '../app/types'
-import { parseDateFromFormat, formatDate } from './date-utils'
+import {
+    parseDateFromFormat,
+    formatDate,
+    hasYearWithLocaleWeek,
+    replaceLocaleWeekByIsoWeek
+} from './date-utils'
 
 /**
  * Extract the filename portion of a format string.
  * Format strings may include path separators (e.g., 'YYYY/WW/YYYY-MM-DD').
  * This function returns only the portion after the last path separator.
  *
+ * A week year in the folders makes `ww` the ISO week in the whole format. `YYYY-[W]ww`
+ * alone would not say so, and gets `WW` instead.
+ *
  * @example
  * getFilenameFormat('YYYY/WW/YYYY-MM-DD') // Returns 'YYYY-MM-DD'
  * getFilenameFormat('YYYY-MM-DD') // Returns 'YYYY-MM-DD'
  * getFilenameFormat('gggg-[W]ww') // Returns 'gggg-[W]ww'
+ * getFilenameFormat('gggg/YYYY-[W]ww') // Returns 'YYYY-[W]WW'
  */
 export function getFilenameFormat(format: string): string {
     const lastSeparatorIndex = format.lastIndexOf('/')
@@ -18,7 +27,12 @@ export function getFilenameFormat(format: string): string {
         return format
     }
     const filenameFormat = format.slice(lastSeparatorIndex + 1)
-    return filenameFormat || format
+    if (!filenameFormat) {
+        return format
+    }
+    return hasYearWithLocaleWeek(filenameFormat) && !hasYearWithLocaleWeek(format)
+        ? replaceLocaleWeekByIsoWeek(filenameFormat)
+        : filenameFormat
 }
 
 /**

@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { afterEach, describe, expect, test } from 'bun:test'
 import {
     convertMomentToDateFns,
     formatDate,
@@ -497,6 +497,111 @@ describe('date-utils', () => {
         })
     })
 
+    // Issue #80: `ww` next to a calendar year is written as the locale week (Sunday to
+    // Saturday). It was read as the ISO week, one week late in all of 2027 and 2028.
+    describe('a calendar year with the locale week is read as it is written', () => {
+        const mondays: Date[] = []
+        for (let day = 29; mondays.length < 1097; day += 7) mondays.push(new Date(2014, 11, day))
+        // The first and the last week of these years have one name
+        const lastWeeks = [
+            new Date(2018, 11, 31),
+            new Date(2024, 11, 30),
+            new Date(2029, 11, 31),
+            new Date(2035, 11, 31)
+        ].map((date) => date.getTime())
+
+        test.each([
+            ['YYYY-[W]ww', 2014, 2035],
+            ['YYYY-[W]w', 2014, 2035],
+            ['YY-[W]ww', 2026, 2029],
+            ['[Week] w, YYYY', 2026, 2029],
+            ["YYYY-'W'ww", 2026, 2029],
+            ['YYYY_ww', 2026, 2029],
+            ['YYYY [week] wo', 2026, 2029],
+            ['YYYY-MM-[W]ww', 2026, 2029]
+        ])('%s: every week from %i to %i', (format, from, to) => {
+            const isInRange = (time: number): boolean => {
+                const year = new Date(time).getFullYear()
+                return year >= from && year <= to
+            }
+            const wrong = mondays
+                .filter((monday) => isInRange(monday.getTime()))
+                .filter((monday) => {
+                    const parsed = parseDateFromFormat(formatDate(monday, format), format)
+                    return parsed?.getTime() !== monday.getTime()
+                })
+                .map((monday) => monday.getTime())
+            expect(wrong).toEqual(format.includes('MM') ? [] : lastWeeks.filter(isInRange))
+        })
+
+        test.each([
+            ['2027-W02', 'YYYY-[W]ww', new Date(2027, 0, 4)],
+            ['2027-W2', 'YYYY-[W]w', new Date(2027, 0, 4)],
+            // The year is the year of the Monday, also when the week is week 1 of the next
+            ['2025-W01', 'YYYY-[W]ww', new Date(2025, 11, 29)],
+            ['2026-W01', 'YYYY-[W]ww', new Date(2026, 11, 28)],
+            // Two weeks have this name: 1 January and 31 December. It stays the first.
+            ['2029-W01', 'YYYY-[W]ww', new Date(2029, 0, 1)],
+            // The month, the quarter or the day tells the two apart
+            ['2029-01-W01', 'YYYY-MM-[W]ww', new Date(2029, 0, 1)],
+            ['2029-12-W01', 'YYYY-MM-[W]ww', new Date(2029, 11, 31)],
+            ['2029-Q4-W01', 'YYYY-[Q]Q-[W]ww', new Date(2029, 11, 31)],
+            ['2029-W01-31', 'YYYY-[W]ww-DD', new Date(2029, 11, 31)],
+            // The plugin does not write these two. moment writes the first for 1 January 2022.
+            ['2022-W01', 'YYYY-[W]ww', new Date(2021, 11, 27)],
+            ['2026-W53', 'YYYY-[W]ww', new Date(2026, 11, 28)]
+        ])('%s (%s)', (name, format, expected) => {
+            expect(parseDateFromFormat(name, format)).toEqual(expected)
+        })
+
+        test('a week that does not exist is refused', () => {
+            expect(parseDateFromFormat('2026-W00', 'YYYY-[W]ww')).toBeNull()
+            expect(parseDateFromFormat('2026-W54', 'YYYY-[W]ww')).toBeNull()
+        })
+
+        test('with an ISO weekday, the day in that week and that year', () => {
+            const format = 'YYYY-[W]ww-E'
+            expect(parseDateFromFormat('2027-W02-1', format)).toEqual(new Date(2027, 0, 4))
+            // The locale week starts on Sunday
+            expect(formatDate(new Date(2026, 0, 4), format)).toBe('2026-W02-7')
+            expect(parseDateFromFormat('2026-W02-7', format)).toEqual(new Date(2026, 0, 4))
+            expect(parseDateFromFormat('2026-W01-1', format)).toEqual(new Date(2026, 11, 28))
+            // 1 January and 31 December 2026: the first, as before
+            expect(parseDateFromFormat('2026-W01-4', format)).toEqual(new Date(2026, 0, 1))
+            // Monday of week 1 of 2022 is in 2021, and no Monday of 2022 is in week 1
+            expect(parseDateFromFormat('2022-W01-1', format)).toBeNull()
+        })
+
+        test('`ww` stays the ISO week next to a week year, and `WW` everywhere', () => {
+            const monday = new Date(2027, 0, 4)
+            expect(parseDateFromFormat('2027-W01', 'gggg-[W]ww')).toEqual(monday)
+            expect(parseDateFromFormat('2027-W1', 'GGGG-[W]w')).toEqual(monday)
+            expect(parseDateFromFormat('2027 2027-W01', 'YYYY gggg-[W]ww')).toEqual(monday)
+            expect(parseDateFromFormat('2027-W01', 'YYYY-[W]WW')).toEqual(monday)
+            expect(parseDateFromFormat('2027-W01 05', 'YYYY-[W]WW ww')).toEqual(monday)
+        })
+
+        describe('where summer time starts on Sunday at midnight', () => {
+            const timeZone = process.env['TZ']
+            afterEach(() => {
+                process.env['TZ'] = timeZone ?? 'Etc/UTC'
+            })
+
+            test('the date is midnight, as for every other format', () => {
+                process.env['TZ'] = 'America/Santiago'
+                // No midnight on Sunday 6 September 2026: the day starts at 01:00
+                expect(new Date(2026, 8, 6).getHours()).toBe(1)
+                expect(parseDateFromFormat('2026-W37', 'YYYY-[W]ww')).toEqual(new Date(2026, 8, 7))
+            })
+        })
+
+        test('a full date still wins over the week', () => {
+            expect(parseDateFromFormat('2027-01-05 W02', 'YYYY-MM-DD [W]ww')).toEqual(
+                new Date(2027, 0, 5)
+            )
+        })
+    })
+
     // Issue #69: the tolerant parser reads a format as moment does.
     describe('tolerant parsing of moment names', () => {
         test.each([
@@ -548,6 +653,7 @@ describe('date-utils', () => {
         test('a week with a locale weekday is refused, not read as its Monday', () => {
             // `e` is 0-6 in moment and 1-7 here: which day it means is not known
             expect(parseDateFromFormat('2026-W02-3', 'GGGG-[W]WW-e')).toBeNull()
+            expect(parseDateFromFormat('2026-W02-3', 'YYYY-[W]ww-e')).toBeNull()
         })
 
         test('a letter without brackets is still accepted as text', () => {
