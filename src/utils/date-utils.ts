@@ -46,7 +46,9 @@ export function parseDateFromFormat(filename: string, formatStr: string): Date |
 
     try {
         const parsed = parse(filename, dateFnsFormat, new Date())
-        if (isValid(parsed)) {
+        // `26-W5` for `gg-[W]w`: date-fns reads the week year as the year 26. The
+        // tolerant parser reads it as 2026.
+        if (isValid(parsed) && parsed.getFullYear() >= 1000) {
             return parsed
         }
     } catch {
