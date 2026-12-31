@@ -99,26 +99,26 @@ _Column toggles only appear for period types enabled in plugin settings._
 
 Uses Moment.js format tokens. Common patterns:
 
-| Token    | Output                                                    | Example  |
-| -------- | --------------------------------------------------------- | -------- |
-| `YYYY`   | 4-digit year                                              | 2025     |
-| `MM`     | 2-digit month                                             | 01-12    |
-| `MMMM`   | Full month name                                           | January  |
-| `MMM`    | Short month name                                          | Jan      |
-| `M`      | Month without a leading zero                              | 1-12     |
-| `DD`     | 2-digit day                                               | 01-31    |
-| `D`      | Day without a leading zero                                | 1-31     |
-| `dddd`   | Full weekday name                                         | Saturday |
-| `ddd`    | Short weekday name                                        | Sat      |
-| `GGGG`   | ISO week year (the year the ISO week belongs to)          | 2025     |
-| `gggg`   | Locale week year (starts weeks on Sunday — prefer `GGGG`) | 2025     |
-| `WW`     | ISO week                                                  | 01-53    |
-| `W`      | ISO week without a leading zero                           | 1-53     |
-| `ww`     | ISO week next to `GGGG` or `gggg`, else the locale week   | 01-53    |
-| `w`      | The same without a leading zero                           | 1-53     |
-| `[Q]`    | Literal "Q"                                               | Q        |
-| `Q`      | Quarter                                                   | 1-4      |
-| `[text]` | Literal text                                              | text     |
+| Token    | Output                                                      | Example  |
+| -------- | ----------------------------------------------------------- | -------- |
+| `YYYY`   | 4-digit year                                                | 2025     |
+| `MM`     | 2-digit month                                               | 01-12    |
+| `MMMM`   | Full month name                                             | January  |
+| `MMM`    | Short month name                                            | Jan      |
+| `M`      | Month without a leading zero                                | 1-12     |
+| `DD`     | 2-digit day                                                 | 01-31    |
+| `D`      | Day without a leading zero                                  | 1-31     |
+| `dddd`   | Full weekday name                                           | Saturday |
+| `ddd`    | Short weekday name                                          | Sat      |
+| `GGGG`   | ISO week year (the year the ISO week belongs to)            | 2025     |
+| `gggg`   | The same as `GGGG` here. In Moment.js: the locale week year | 2025     |
+| `WW`     | ISO week                                                    | 01-53    |
+| `W`      | ISO week without a leading zero                             | 1-53     |
+| `ww`     | ISO week next to `GGGG` or `gggg`, else the locale week     | 01-53    |
+| `w`      | The same without a leading zero                             | 1-53     |
+| `[Q]`    | Literal "Q"                                                 | Q        |
+| `Q`      | Quarter                                                     | 1-4      |
+| `[text]` | Literal text                                                | text     |
 
 **Decorative / redundant tokens** (e.g. weekday name `dddd`, or a month name
 alongside the month number as in `YYYY-MM-MMMM`) are supported for both formatting
@@ -143,7 +143,8 @@ pattern.
 | `_`                | Text (it is a word character for `\b` and would hide the next token) |
 
 Known differences from moment, with or without literal text: `gggg` and `gg` are the ISO
-week year, and `w` / `ww` next to a week year are the ISO week; `GG` and `gg` give four
+week year, and `w` / `ww` next to a week year are the ISO week (not `w` in a format with
+text and a day, `gggg/[W]w/YYYY-MM-DD`: paths of existing notes); `GG` and `gg` give four
 digits; `a` gives `AM`; `e` gives 1-7; `d` gives the day of the month; `DDD` cannot be
 formatted; month and weekday names are English; a token that touches a letter of another
 token (`YYYYW`) is not converted.
